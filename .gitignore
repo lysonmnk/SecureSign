@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/.env*.local
+*.tsbuildinfo
+
+# Go build & test artifacts
+backend/bin/
+backend/*.exe
+backend/coverage.out
+*.db
+*.sqlite
+*.sqlite3
+
+# Environment
+.env
+.env.local
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Generated crypto test artifacts
+*.sskey

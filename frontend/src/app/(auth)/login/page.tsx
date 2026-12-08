@@ -1,0 +1,179 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { loginAccount } from "@/lib/api/auth";
+import { ApiRequestError } from "@/lib/api/client";
+import { useApp } from "@/components/providers/app-provider";
+import { PixelBackground } from "@/components/art/pixel-background";
+import { PixelShieldMark } from "@/components/art/pixel-icons";
+import { SecureSignMascot } from "@/components/mascots/securesign-mascot";
+import { ControlsBar } from "@/components/layout/controls-bar";
+import { GlassButton } from "@/components/ui/arcade-button";
+import { GlassCard } from "@/components/ui/arcade-card";
+import { GlassInput } from "@/components/ui/arcade-input";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const { setAuthenticatedUser, t, pushToast } = useApp();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const payload = await loginAccount({ email, password });
+      setAuthenticatedUser(payload.user);
+      pushToast({ tone: "success", title: t.auth.loginTitle, description: payload.user.full_name });
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.message : t.auth.loginFailed);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="relative isolate flex min-h-screen flex-col items-center justify-center px-4 py-12">
+      <PixelBackground variant="subtle" />
+
+      <div className="relative z-10 mb-6 flex w-full max-w-4xl items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-2.5">
+          <PixelShieldMark className="h-9 w-9" />
+          <span className="font-display-heading text-xl font-extrabold tracking-wider text-[var(--text-primary)]">
+            SECURE<span className="text-[var(--accent-cyan)]">SIGN</span>
+          </span>
+        </Link>
+        <ControlsBar />
+      </div>
+
+      <div className="relative z-10 grid w-full max-w-4xl items-center gap-8 lg:grid-cols-12">
+        <div className="hidden flex-col items-center justify-center lg:col-span-5 lg:flex">
+          <SecureSignMascot
+            character="guardian-knight"
+            mood={error ? "warning" : "idle"}
+            size="lg"
+            layout="vertical"
+            message={t.auth.loginSideNote}
+          />
+        </div>
+
+        <GlassCard elevated accent="cyan" className="p-6 sm:p-8 lg:col-span-7">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--glass-border)] pb-4">
+            <div>
+              <h1 className="font-pixel-label text-sm text-[var(--accent-lime)]">
+                {t.auth.loginTitle}
+              </h1>
+              <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                {t.auth.loginSubtitle}
+              </p>
+            </div>
+            <PixelShieldMark className="h-10 w-10 shrink-0" />
+          </div>
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+            {error && (
+              <div
+                role="alert"
+                className="rounded-xl border border-[var(--status-invalid)] bg-[var(--status-invalid-bg)] px-3.5 py-2.5 text-sm text-[var(--status-invalid)]"
+              >
+                {error}
+              </div>
+            )}
+
+            <GlassInput
+              id="login-email"
+              name="email"
+              type="email"
+              label={t.auth.email}
+              placeholder={t.auth.emailPlaceholder}
+              autoComplete="username"
+              spellCheck={false}
+              enterKeyHint="next"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="login-password"
+                  className="block font-display-heading text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
+                >
+                  {t.auth.password}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--accent-cyan)] hover:underline cursor-pointer"
+                >
+                  {showPassword ? (
+                    <>
+                      <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t.auth.hidePassword}
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t.auth.showPassword}
+                    </>
+                  )}
+                </button>
+              </div>
+              <input
+                id="login-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                enterKeyHint="done"
+                required
+                placeholder={t.auth.passwordPlaceholder}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                style={{ background: "var(--glass-input-bg)" }}
+                className="w-full rounded-xl border border-[var(--glass-border)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:outline-none"
+              />
+            </div>
+
+            <GlassButton
+              type="submit"
+              variant="lime"
+              size="lg"
+              pixelText
+              loading={submitting}
+              rightIcon={<ArrowRight className="h-4 w-4" />}
+              className="w-full"
+            >
+              {t.auth.loginButton}
+            </GlassButton>
+          </form>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--glass-border)] pt-4 text-xs text-[var(--text-secondary)]">
+            <span>
+              {t.auth.newOperator}{" "}
+              <Link href="/register" className="font-semibold text-[var(--accent-cyan)] hover:underline">
+                {t.auth.createAccountLink}
+              </Link>
+            </span>
+            <Link
+              href="/verification"
+              className="inline-flex items-center gap-1 font-medium text-[var(--accent-lime)] hover:underline"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {t.auth.verifyWithoutLogin}
+            </Link>
+          </div>
+        </GlassCard>
+      </div>
+    </div>
+  );
+}

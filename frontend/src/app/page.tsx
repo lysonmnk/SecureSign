@@ -8,7 +8,7 @@ import { GlassNavbar } from "@/components/layout/arcade-navbar";
 import { PixelBackground } from "@/components/art/pixel-background";
 import { PixelDocumentArt, PixelKeyArt, PixelShieldMark } from "@/components/art/pixel-icons";
 import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
-import { FeaturedMissionCarousel } from "@/components/dashboard/featured-mission-carousel";
+import { RuangModulFlipGateway } from "@/components/dashboard/ruang-modul-flip-card";
 import {
   DigitalSecurityOverview,
   ModuleRoomsStrip,
@@ -194,7 +194,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* GAME-PLATFORM CRYSTAL MISSION CAROUSEL + SECURITY OVERVIEW + MODULE ROOMS */}
+        {/* CLEAR-GLASS SECURITY OVERVIEW + SINGLE FLIPCARD GATEWAY + MODULE ROOMS */}
         <section id="features" className="mx-auto max-w-7xl space-y-12 px-4 py-16 sm:px-6 lg:px-8">
           <div className="glass-surface flex flex-wrap items-center justify-between gap-6 rounded-3xl p-5 sm:p-6">
             <div className="max-w-xl">
@@ -204,7 +204,7 @@ export default function LandingPage() {
               </p>
             </div>
             <PixelBadge tone="cyan" pixel>
-              5 STATIONS · WEB CRYPTO
+              06 MODUL · WEB CRYPTO
             </PixelBadge>
           </div>
 
@@ -212,8 +212,8 @@ export default function LandingPage() {
             <div className="lg:col-span-4">
               <DigitalSecurityOverview summary={null} />
             </div>
-            <div className="flex items-start justify-center lg:col-span-8">
-              <FeaturedMissionCarousel className="w-full" />
+            <div className="flex min-w-0 items-center justify-center overflow-visible lg:col-span-8">
+              <RuangModulFlipGateway />
             </div>
           </div>
 

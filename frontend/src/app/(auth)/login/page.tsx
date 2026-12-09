@@ -12,8 +12,8 @@ import { PixelShieldMark } from "@/components/art/pixel-icons";
 import { SecureSignBlockWordmark, VoxelBlockText } from "@/components/art/securesign-block-wordmark";
 import { ControlsBar } from "@/components/layout/controls-bar";
 import { GlassButton } from "@/components/ui/arcade-button";
-import { GlassCard } from "@/components/ui/arcade-card";
 import { GlassInput } from "@/components/ui/arcade-input";
+import { PixelBadge } from "@/components/ui/pixel-badge";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -42,34 +42,38 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative isolate flex min-h-screen flex-col items-center justify-center px-4 py-12">
+    <div className="relative isolate flex min-h-screen flex-col items-center justify-center px-4 py-8 sm:px-6 lg:px-8">
       <PixelBackground variant="subtle" />
 
-      <div className="relative z-10 mb-6 flex w-full max-w-4xl items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5">
-          <PixelShieldMark className="h-9 w-9" />
+      <div className="glass-surface relative z-10 mb-6 flex w-full max-w-6xl items-center justify-between gap-4 rounded-2xl px-4 py-3 sm:px-5">
+        <Link href="/" className="flex min-w-0 items-center gap-2.5">
+          <PixelShieldMark className="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
           <SecureSignBlockWordmark size="brand" as="span" align="left" />
         </Link>
         <ControlsBar />
       </div>
 
-      <div className="relative z-10 grid w-full max-w-4xl items-center gap-8 lg:grid-cols-12">
-        <div className="hidden flex-col items-center justify-center lg:col-span-5 lg:flex">
-          <div className="glass-surface flex flex-col items-center rounded-3xl p-6 text-center">
+      <main className="relative z-10 grid w-full max-w-6xl items-stretch gap-5 sm:gap-7 lg:grid-cols-12">
+        <section className="relative isolate hidden min-h-[520px] flex-col items-center justify-center overflow-hidden rounded-3xl p-7 text-center lg:col-span-5 lg:flex">
+          <div aria-hidden="true" className="glass-crystal-shell" />
+          <div className="relative z-10 flex flex-col items-center">
+            <PixelBadge tone="cyan" pixel>{t.common.cryptoTag}</PixelBadge>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/images/props/voxel-shield-portal.png"
               alt="SecureSign Verification Shield"
-              className="animate-float-gentle h-48 w-48 object-contain drop-shadow-[0_18px_24px_rgba(3,10,24,0.45)]"
+              className="animate-float-gentle my-6 h-52 w-52 object-contain drop-shadow-[0_18px_24px_rgba(3,10,24,0.45)] xl:h-60 xl:w-60"
             />
-            <p className="mt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+            <p className="max-w-sm rounded-2xl bg-white/25 px-5 py-3 text-sm leading-relaxed text-[var(--text-primary)] backdrop-blur-sm">
               {t.auth.loginSideNote}
             </p>
           </div>
-        </div>
+        </section>
 
-        <GlassCard elevated accent="cyan" className="p-6 sm:p-8 lg:col-span-7">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--glass-border)] pb-4">
+        <section className="relative isolate overflow-hidden rounded-3xl p-5 sm:p-8 lg:col-span-7 lg:p-10">
+          <div aria-hidden="true" className="glass-crystal-shell" />
+          <div className="relative z-10">
+          <div className="flex items-center justify-between gap-3 border-b border-white/25 pb-5">
             <div>
               <VoxelBlockText text={t.auth.loginTitle} as="h1" size="section" tone="lime" align="left" />
               <p className="mt-2 text-sm text-[var(--text-secondary)]">
@@ -172,8 +176,9 @@ export default function LoginPage() {
               {t.auth.verifyWithoutLogin}
             </Link>
           </div>
-        </GlassCard>
-      </div>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

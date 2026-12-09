@@ -2,6 +2,11 @@
 
 :root {
   color-scheme: light dark;
+  --font-inter: Inter, Arial, sans-serif;
+  --font-oxanium: Oxanium, "Arial Narrow", sans-serif;
+  --font-pixelify: "Pixelify Sans", "Trebuchet MS", sans-serif;
+  --font-silkscreen: Silkscreen, "Courier New", monospace;
+  --font-jetbrains-mono: "JetBrains Mono", Consolas, monospace;
 
   /* Default: Dark Crystal Glass — Night Voxel World */
   --bg-primary: #071225;

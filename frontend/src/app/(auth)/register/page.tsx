@@ -9,7 +9,7 @@ import { ApiRequestError } from "@/lib/api/client";
 import { useApp } from "@/components/providers/app-provider";
 import { PixelBackground } from "@/components/art/pixel-background";
 import { PixelShieldMark } from "@/components/art/pixel-icons";
-import { SecureSignMascot } from "@/components/mascots/securesign-mascot";
+import { SecureSignBlockWordmark, VoxelBlockText } from "@/components/art/securesign-block-wordmark";
 import { ControlsBar } from "@/components/layout/controls-bar";
 import { GlassButton } from "@/components/ui/arcade-button";
 import { GlassCard } from "@/components/ui/arcade-card";
@@ -58,30 +58,30 @@ export default function RegisterPage() {
       <div className="relative z-10 mb-6 flex w-full max-w-4xl items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2.5">
           <PixelShieldMark className="h-9 w-9" />
-          <span className="font-display-heading text-xl font-extrabold tracking-wider text-[var(--text-primary)]">
-            SECURE<span className="text-[var(--accent-cyan)]">SIGN</span>
-          </span>
+          <SecureSignBlockWordmark size="brand" as="span" align="left" />
         </Link>
         <ControlsBar />
       </div>
 
       <div className="relative z-10 grid w-full max-w-4xl items-center gap-8 lg:grid-cols-12">
         <div className="hidden flex-col items-center justify-center lg:col-span-5 lg:flex">
-          <SecureSignMascot
-            character="guardian-knight"
-            mood={error ? "warning" : "happy"}
-            size="lg"
-            layout="vertical"
-            message={t.auth.registerSideNote}
-          />
+          <div className="glass-surface flex flex-col items-center rounded-3xl p-6 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/props/voxel-key.png"
+              alt="SecureSign Cryptographic Key"
+              className="animate-float-gentle h-48 w-48 object-contain drop-shadow-[0_18px_24px_rgba(3,10,24,0.45)]"
+            />
+            <p className="mt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+              {t.auth.registerSideNote}
+            </p>
+          </div>
         </div>
 
         <GlassCard elevated accent="purple" className="p-6 sm:p-8 lg:col-span-7">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--glass-border)] pb-4">
             <div>
-              <h1 className="font-pixel-label text-sm text-[var(--accent-cyan)]">
-                {t.auth.registerTitle}
-              </h1>
+              <VoxelBlockText text={t.auth.registerTitle} as="h1" size="section" tone="cyan" align="left" />
               <p className="mt-2 text-sm text-[var(--text-secondary)]">
                 {t.auth.registerSubtitle}
               </p>

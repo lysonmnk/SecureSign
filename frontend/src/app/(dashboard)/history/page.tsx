@@ -7,7 +7,7 @@ import type { AuditLog } from "@/types/api";
 import { fetchAuditLogs } from "@/lib/api/signatures";
 import { useApp } from "@/components/providers/app-provider";
 import { QuestTimeline } from "@/components/history/quest-timeline";
-import { SecureSignMascot } from "@/components/mascots/securesign-mascot";
+import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
 import { GlassButton } from "@/components/ui/arcade-button";
 import { GlassCard, GlassPanel } from "@/components/ui/arcade-card";
 import { PixelBadge } from "@/components/ui/pixel-badge";
@@ -55,6 +55,23 @@ export default function HistoryPage() {
   }, [user, actionFilter, search, page]);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const filter = new URLSearchParams(window.location.search).get("filter");
+    const allowed = new Set([
+      "ALL",
+      "DOCUMENT_SIGNED",
+      "SIGNATURE_VERIFIED",
+      "VERIFICATION_FAILED",
+      "PUBLIC_KEY_REGISTERED",
+      "PUBLIC_KEY_REVOKED",
+    ]);
+    if (filter && allowed.has(filter)) {
+      setActionFilter(filter);
+      setPage(0);
+    }
+  }, []);
+
+  useEffect(() => {
     void loadLogs();
   }, [loadLogs]);
 
@@ -78,9 +95,7 @@ export default function HistoryPage() {
             />
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="voxel-page-title">
-                  {t.history.title}
-                </h1>
+                <VoxelBlockText text={t.history.title} as="h1" size="page" tone="cyan" align="left" />
                 <PixelBadge tone="cyan">{t.history.badge}</PixelBadge>
               </div>
               <p className="mt-1.5 max-w-lg text-sm text-[var(--text-secondary)]">
@@ -88,13 +103,9 @@ export default function HistoryPage() {
               </p>
             </div>
           </div>
-          <div className="relative lg:-my-10">
-            <SecureSignMascot
-              character="voxel-dog"
-              mood={logs.length > 0 ? "happy" : "idle"}
-              size="lg"
-              className="max-w-lg"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <PixelBadge tone="cyan">AUDIT LOG</PixelBadge>
+            <PixelBadge tone="gold">METADATA ONLY</PixelBadge>
           </div>
         </div>
       </div>
@@ -118,9 +129,7 @@ export default function HistoryPage() {
           title={t.history.timelineTitle}
           subtitle={`${t.history.showingPrefix} ${logs.length} ${t.history.ofLabel} ${total} ${t.history.eventsLabel}`}
           accent="blue"
-          headerRight={
-            <SecureSignMascot character="data-turtle" size="sm" showSpeechBubble={false} />
-          }
+          headerRight={<PixelBadge tone="cyan">TIMELINE</PixelBadge>}
         >
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1.5">

@@ -7,7 +7,7 @@ import { useApp } from "@/components/providers/app-provider";
 import { GlassNavbar } from "@/components/layout/arcade-navbar";
 import { PixelBackground } from "@/components/art/pixel-background";
 import { PixelDocumentArt, PixelKeyArt, PixelShieldMark } from "@/components/art/pixel-icons";
-import { SecureSignMascot, type MascotCharacter } from "@/components/mascots/securesign-mascot";
+import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
 import { FeaturedMissionCarousel } from "@/components/dashboard/featured-mission-carousel";
 import {
   DigitalSecurityOverview,
@@ -20,7 +20,6 @@ import { PixelBadge } from "@/components/ui/pixel-badge";
 export default function LandingPage() {
   const { t } = useApp();
 
-  const stageMascots: MascotCharacter[] = ["key-vault-pig", "pixel-frog", "golden-golem"];
   const stageProps = [
     "/images/props/voxel-key.png",
     "/images/props/voxel-document-seal.png",
@@ -52,10 +51,15 @@ export default function LandingPage() {
                     </div>
 
                     <div className="glass-surface-subtle rounded-2xl p-4 sm:p-5">
-                      <h1 className="voxel-hero-title">
-                        {t.landing.heroTitlePrefix}{" "}
-                        <span className="text-[var(--accent-cyan)]">{t.landing.heroTitleAccent}</span>
-                      </h1>
+                      <VoxelBlockText
+                        text={`${t.landing.heroTitlePrefix}\n${t.landing.heroTitleAccent}`}
+                        as="h1"
+                        size="page"
+                        tone="crystal"
+                        align="left"
+                        accentFromIndex={t.landing.heroTitlePrefix.length + 1}
+                        maxCharsPerLine={18}
+                      />
 
                       <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
                         {t.landing.heroSubtitle}
@@ -115,111 +119,40 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              {/* Right Column — Multi-Size Transparent Voxel Character Diorama (Large / Medium / Small / Tiny) */}
+              {/* Right Column — Clean Symbolic 3D Cryptographic Objects Diorama (Zero extra mascots) */}
               <div className="relative flex flex-col items-center justify-center lg:col-span-6">
                 <div className="relative flex w-full max-w-xl flex-col items-center pt-4">
-                  {/* Ambient sky halo behind main character */}
                   <div
                     aria-hidden="true"
-                    className="animate-portal-pulse pointer-events-none absolute top-8 h-72 w-72 rounded-full opacity-55 blur-3xl"
+                    className="animate-portal-pulse pointer-events-none absolute top-8 h-72 w-72 rounded-full opacity-50 blur-3xl"
                     style={{
                       background:
-                        "radial-gradient(circle at 35% 35%, rgba(69,221,245,0.45), rgba(201,243,74,0.28) 55%, transparent 74%)",
+                        "radial-gradient(circle at 35% 35%, rgba(69,221,245,0.42), rgba(201,243,74,0.24) 55%, transparent 74%)",
                     }}
                   />
 
-                  {/* TINY DISTANT SKY LAYER (42-52px) — hovering cleanly in upper sky corners */}
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-0 left-3 hidden sm:block animate-float-gentle"
-                  >
+                  <div className="relative z-10 flex w-full items-end justify-center gap-2 pb-4">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/images/mascots/security-bot.png"
-                      alt=""
-                      className="h-11 w-11 object-contain drop-shadow-[0_8px_10px_rgba(3,6,18,0.4)]"
+                      src="/images/props/voxel-key.png"
+                      alt="3D Golden Cryptographic Key"
+                      className="animate-float-tilt hidden h-36 w-36 object-contain drop-shadow-[0_18px_22px_rgba(3,6,18,0.46)] sm:block md:h-40 md:w-40"
                     />
-                  </div>
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1 right-4 hidden sm:block animate-float-gentle"
-                    style={{ animationDelay: "1.4s" }}
-                  >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/images/mascots/crystal-dragon.png"
-                      alt=""
-                      className="h-13 w-13 object-contain drop-shadow-[0_8px_12px_rgba(3,6,18,0.45)]"
+                      src="/images/props/voxel-shield-portal.png"
+                      alt="3D Verification Shield Portal"
+                      className="animate-float-gentle relative z-20 h-56 w-56 object-contain drop-shadow-[0_22px_28px_rgba(3,6,18,0.52)] sm:h-64 sm:w-64"
+                    />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/props/voxel-document-seal.png"
+                      alt="3D Digital Document and Seal"
+                      className="animate-float-bob hidden h-36 w-36 object-contain drop-shadow-[0_18px_22px_rgba(3,6,18,0.46)] sm:block md:h-40 md:w-40"
                     />
                   </div>
 
-                  {/* LARGE HERO CHARACTER (352px) + BIGGER FLANKING COMPANIONS (160px) */}
-                  <div className="relative z-10 flex w-full items-end justify-center gap-0">
-                    {/* Medium-Large Left: Key Vault Pig */}
-                    <div
-                      aria-hidden="true"
-                      className="hidden sm:flex -mr-8 flex-col items-center pb-14 animate-float-tilt"
-                      style={{ animationDelay: "0.7s" }}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src="/images/mascots/key-vault-pig.png"
-                        alt=""
-                        className="h-36 w-36 md:h-40 md:w-40 object-contain drop-shadow-[0_18px_22px_rgba(3,6,18,0.5)]"
-                      />
-                      <span className="h-2.5 w-20 rounded-full bg-black/30 blur-xs" />
-                    </div>
-
-                    {/* Large Hero Centerpiece (352px): Guardian Knight with interactive speech bubble */}
-                    <div className="relative z-20 shrink-0">
-                      <SecureSignMascot
-                        character="guardian-knight"
-                        mood="happy"
-                        size="hero"
-                        layout="vertical"
-                        message={t.mascots.guardianKnight.idle}
-                      />
-                    </div>
-
-                    {/* Medium-Large Right: Fox Explorer */}
-                    <div
-                      aria-hidden="true"
-                      className="hidden sm:flex -ml-8 flex-col items-center pb-14 animate-float-bob"
-                      style={{ animationDelay: "1.5s" }}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src="/images/mascots/fox-explorer.png"
-                        alt=""
-                        className="h-36 w-36 md:h-40 md:w-40 object-contain drop-shadow-[0_18px_22px_rgba(3,6,18,0.5)]"
-                      />
-                      <span className="h-2.5 w-20 rounded-full bg-black/30 blur-xs" />
-                    </div>
-                  </div>
-
-                  {/* SMALL-MEDIUM ACCENT COMPANIONS (80-96px) perched above the crypto glass terrace */}
-                  <div className="relative z-20 -mb-4 mt-1 flex w-full max-w-md items-end justify-around px-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/images/mascots/pixel-frog.png"
-                      alt="Pixel Frog"
-                      className="animate-float-bob h-18 w-18 sm:h-22 sm:w-22 object-contain drop-shadow-[0_12px_14px_rgba(3,6,18,0.45)]"
-                    />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/images/mascots/hash-slime.png"
-                      alt="Hash Slime"
-                      className="animate-float-gentle h-20 w-20 sm:h-24 sm:w-24 object-contain drop-shadow-[0_12px_14px_rgba(3,6,18,0.45)]"
-                    />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/images/mascots/voxel-dog.png"
-                      alt="Voxel Dog"
-                      className="animate-float-tilt h-20 w-20 sm:h-24 sm:w-24 object-contain drop-shadow-[0_12px_14px_rgba(3,6,18,0.45)]"
-                    />
-                  </div>
-
-                  {/* Frosted Glass Cryptographic Terrace underneath characters */}
+                  {/* Frosted Glass Cryptographic Terrace underneath symbolic objects */}
                   <div className="glass-surface-elevated relative z-10 grid w-full grid-cols-3 gap-2.5 rounded-2xl p-3">
                     <div className="glass-surface-subtle flex items-center gap-2 rounded-xl px-2.5 py-2">
                       <PixelKeyArt className="h-6 w-6 shrink-0" />
@@ -265,14 +198,14 @@ export default function LandingPage() {
         <section id="features" className="mx-auto max-w-7xl space-y-12 px-4 py-16 sm:px-6 lg:px-8">
           <div className="glass-surface flex flex-wrap items-center justify-between gap-6 rounded-3xl p-5 sm:p-6">
             <div className="max-w-xl">
-              <h2 className="font-display-heading text-3xl font-bold uppercase tracking-wide text-[var(--text-primary)]">
-                {t.landing.modulesTitle}
-              </h2>
+              <VoxelBlockText text={t.landing.modulesTitle} as="h2" size="section" tone="cyan" align="left" />
               <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
                 {t.landing.modulesSubtitle}
               </p>
             </div>
-            <SecureSignMascot character="fox-explorer" mood="idle" size="sm" className="max-w-md" />
+            <PixelBadge tone="cyan" pixel>
+              5 STATIONS · WEB CRYPTO
+            </PixelBadge>
           </div>
 
           <div className="grid items-start gap-6 lg:grid-cols-12">
@@ -294,14 +227,14 @@ export default function LandingPage() {
         >
           <div className="glass-surface flex flex-wrap items-center justify-between gap-6 rounded-3xl px-5 py-4 sm:px-6">
             <div className="max-w-2xl">
-              <h2 className="font-display-heading text-3xl font-bold uppercase tracking-wide text-[var(--text-primary)]">
-                {t.landing.howTitle}
-              </h2>
+              <VoxelBlockText text={t.landing.howTitle} as="h2" size="section" tone="lime" align="left" />
               <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
                 {t.landing.howSubtitle}
               </p>
             </div>
-            <SecureSignMascot character="pink-adventurer" size="md" className="max-w-sm" />
+            <PixelBadge tone="lime" pixel>
+              3 CRYPTO STAGES
+            </PixelBadge>
           </div>
 
           <div className="mt-8 grid gap-6 md:grid-cols-3">
@@ -317,21 +250,13 @@ export default function LandingPage() {
                   <PixelBadge tone={stageAccents[i]} pixel>
                     {stage.code}
                   </PixelBadge>
-                  <div className="flex items-end gap-1">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={stageProps[i]}
-                      alt={stage.title}
-                      loading="lazy"
-                      className="h-16 w-16 object-contain drop-shadow-[0_10px_14px_rgba(3,10,24,0.45)]"
-                    />
-                    <SecureSignMascot
-                      character={stageMascots[i]}
-                      size="sm"
-                      showSpeechBubble={false}
-                      animated={false}
-                    />
-                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={stageProps[i]}
+                    alt={stage.title}
+                    loading="lazy"
+                    className="h-18 w-18 object-contain drop-shadow-[0_10px_14px_rgba(3,10,24,0.45)]"
+                  />
                 </div>
                 <div className="glass-surface-subtle relative z-10 mt-4 rounded-xl p-4">
                   <h3 className="font-display-heading text-xl font-bold text-[var(--text-primary)]">
@@ -351,15 +276,19 @@ export default function LandingPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="glass-surface flex flex-wrap items-center justify-between gap-6 rounded-3xl p-5 sm:p-6">
               <div className="max-w-xl">
-                <h2 className="font-display-heading text-3xl font-bold uppercase tracking-wide text-[var(--text-primary)]">
-                  {t.landing.cryptoTitle}
-                </h2>
+                <VoxelBlockText text={t.landing.cryptoTitle} as="h2" size="section" tone="violet" align="left" />
                 <p className="mt-2 text-sm text-[var(--text-secondary)]">
                   {t.landing.cryptoSubtitle}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-4">
-                <SecureSignMascot character="energy-guardian" size="md" className="max-w-sm" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/props/voxel-crypto-crystal.png"
+                  alt="3D Cryptographic Crystal"
+                  loading="lazy"
+                  className="h-16 w-16 object-contain drop-shadow-[0_10px_14px_rgba(3,10,24,0.42)]"
+                />
                 <Link href="/inspector">
                   <GlassButton
                     variant="purple"
@@ -397,9 +326,7 @@ export default function LandingPage() {
         <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="glass-surface space-y-5 rounded-3xl p-6 lg:col-span-6">
-              <h2 className="font-display-heading text-3xl font-bold uppercase tracking-wide text-[var(--text-primary)]">
-                {t.landing.securityTitle}
-              </h2>
+              <VoxelBlockText text={t.landing.securityTitle} as="h2" size="section" tone="gold" align="left" />
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
                 {t.landing.securitySubtitle}
               </p>
@@ -417,10 +344,6 @@ export default function LandingPage() {
                   <span>{t.landing.securityPoints[2]}</span>
                 </li>
               </ul>
-
-              <div className="pt-2">
-                <SecureSignMascot character="crystal-dragon" mood="idle" size="md" />
-              </div>
             </div>
 
             <div className="lg:col-span-6">
@@ -464,16 +387,14 @@ export default function LandingPage() {
             <div className="group relative overflow-visible rounded-[2rem] px-6 py-10 sm:px-10">
               <div aria-hidden="true" className="glass-crystal-shell" />
               <div className="relative z-10 flex flex-col items-center">
-                <div className="-mt-20 mb-2">
-                  <SecureSignMascot
-                    character="companion-duo"
-                    size="lg"
-                    showSpeechBubble={false}
-                  />
-                </div>
-                <h2 className="font-display-heading text-3xl font-bold uppercase tracking-wide text-[var(--text-primary)] sm:text-4xl">
-                  {t.landing.finalCtaTitle}
-                </h2>
+                <PixelShieldMark className="mb-4 h-14 w-14" />
+                <VoxelBlockText
+                  text={t.landing.finalCtaTitle}
+                  as="h2"
+                  size="section"
+                  tone="crystal"
+                  align="center"
+                />
                 <p className="mx-auto mt-3 max-w-xl text-sm text-[var(--text-secondary)]">
                   {t.landing.finalCtaSubtitle}
                 </p>

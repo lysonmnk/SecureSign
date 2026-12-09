@@ -30,21 +30,21 @@ export interface ArcadeButtonProps
 
 const variantStyles: Record<ArcadeButtonVariant, string> = {
   primary:
-    "bg-[#428FFF] text-[#F5F7FF] border border-[#7DB5FF]/80 shadow-[0_6px_18px_rgba(66,143,255,0.34),0_3px_0_#1D54B5] hover:bg-[#539BFF]",
+    "bg-[#428FFF] text-[#F5F7FF] border-0 shadow-[0_6px_18px_rgba(66,143,255,0.34),0_3px_0_#1D54B5] hover:bg-[#539BFF]",
   lime:
-    "bg-[#C9F34A] text-[#070B18] border border-[#E5FF94] shadow-[0_6px_18px_rgba(201,243,74,0.28),0_3px_0_#6C8E14] hover:bg-[#D5FA64]",
+    "bg-[#C9F34A] text-[#070B18] border-0 shadow-[0_6px_18px_rgba(201,243,74,0.28),0_3px_0_#6C8E14] hover:bg-[#D5FA64]",
   cyan:
-    "bg-[#45DDF5] text-[#070B18] border border-[#9CF0FC] shadow-[0_6px_18px_rgba(69,221,245,0.3),0_3px_0_#167D96] hover:bg-[#64E5F9]",
+    "bg-[#45DDF5] text-[#070B18] border-0 shadow-[0_6px_18px_rgba(69,221,245,0.3),0_3px_0_#167D96] hover:bg-[#64E5F9]",
   purple:
-    "bg-[#9C6AFF] text-[#F5F7FF] border border-[#C6A6FF]/85 shadow-[0_6px_18px_rgba(156,106,255,0.34),0_3px_0_#592CA8] hover:bg-[#AC80FF]",
+    "bg-[#9C6AFF] text-[#F5F7FF] border-0 shadow-[0_6px_18px_rgba(156,106,255,0.34),0_3px_0_#592CA8] hover:bg-[#AC80FF]",
   gold:
-    "bg-[#FFD15A] text-[#070B18] border border-[#FFE9A6] shadow-[0_6px_18px_rgba(255,209,90,0.3),0_3px_0_#A6720A] hover:bg-[#FFDC7D]",
+    "bg-[#FFD15A] text-[#070B18] border-0 shadow-[0_6px_18px_rgba(255,209,90,0.3),0_3px_0_#A6720A] hover:bg-[#FFDC7D]",
   danger:
-    "bg-[#FF5C6C] text-[#F5F7FF] border border-[#FF99A3]/85 shadow-[0_6px_18px_rgba(255,92,108,0.32),0_3px_0_#9E1D2A] hover:bg-[#FF7180]",
+    "bg-[#FF5C6C] text-[#F5F7FF] border-0 shadow-[0_6px_18px_rgba(255,92,108,0.32),0_3px_0_#9E1D2A] hover:bg-[#FF7180]",
   secondary:
-    "glass-surface-subtle text-[var(--text-primary)] border border-[var(--glass-border)] hover:border-[var(--accent-cyan)] hover:bg-[var(--bg-elevated)]/70",
+    "glass-surface-subtle text-[var(--text-primary)] border-0 hover:bg-[var(--bg-elevated)]/75",
   ghost:
-    "bg-transparent text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]",
+    "bg-transparent text-[var(--text-secondary)] border-0 hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]",
 };
 
 const sizeStyles: Record<ArcadeButtonSize, string> = {

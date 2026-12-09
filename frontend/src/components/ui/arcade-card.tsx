@@ -4,13 +4,13 @@ import { cn } from "@/lib/utils/format";
 export type ArcadeAccent = "blue" | "cyan" | "purple" | "gold" | "lime" | "pink" | "neutral";
 
 const accentGlow: Record<ArcadeAccent, string> = {
-  blue: "hover:border-[#428FFF]/70",
-  cyan: "hover:border-[#45DDF5]/70",
-  purple: "hover:border-[#9C6AFF]/70",
-  gold: "hover:border-[#FFD15A]/75",
-  lime: "hover:border-[#C9F34A]/75",
-  pink: "hover:border-[#FF69AA]/70",
-  neutral: "hover:border-[var(--glass-border-strong)]",
+  blue: "",
+  cyan: "",
+  purple: "",
+  gold: "",
+  lime: "",
+  pink: "",
+  neutral: "",
 };
 
 const cornerColor: Record<ArcadeAccent, string> = {

@@ -21,7 +21,7 @@ import {
 } from "@/lib/api/auth";
 import { formatTimestamp } from "@/lib/utils/format";
 import { useApp, type ThemePreference } from "@/components/providers/app-provider";
-import { SecureSignMascot } from "@/components/mascots/securesign-mascot";
+import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
 import { GlassButton } from "@/components/ui/arcade-button";
 import { GlassCard, GlassPanel } from "@/components/ui/arcade-card";
 import { GlassInput } from "@/components/ui/arcade-input";
@@ -129,17 +129,20 @@ export default function SettingsPage() {
       <GlassCard elevated accent="blue" className="p-5 sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h1 className="voxel-page-title">
-              {t.settings.title}
-            </h1>
-            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{t.settings.subtitle}</p>
+            <VoxelBlockText text={t.settings.title} as="h1" size="page" tone="crystal" align="left" />
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">{t.settings.subtitle}</p>
           </div>
-          <SecureSignMascot
-            character="security-bot"
-            mood={profileErr ? "warning" : loadingSessions ? "working" : "idle"}
-            size="md"
-            className="max-w-md"
-          />
+          <div className="glass-surface-subtle flex items-center gap-3 rounded-2xl px-4 py-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--status-valid)]/40 bg-[var(--status-valid-bg)] text-[var(--status-valid)]">
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="text-xs">
+              <span className="block font-mono font-bold uppercase text-[var(--text-primary)]">
+                {profileErr ? "ACTION REQUIRED" : loadingSessions ? "SYNCING..." : "SYSTEM READY"}
+              </span>
+              <span className="text-[var(--text-secondary)]">{t.mascots.securityBot.idle}</span>
+            </div>
+          </div>
         </div>
       </GlassCard>
 

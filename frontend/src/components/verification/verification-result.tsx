@@ -5,7 +5,6 @@ import { AlertTriangle, Cpu, ShieldAlert, ShieldCheck, ShieldX } from "lucide-re
 import type { VerificationReport } from "@/types/signature";
 import { formatTimestamp } from "@/lib/utils/format";
 import { useApp } from "@/components/providers/app-provider";
-import { SecureSignMascot } from "@/components/mascots/securesign-mascot";
 import { GlassButton } from "@/components/ui/arcade-button";
 import { PixelStatus } from "@/components/ui/pixel-badge";
 import { CryptoValueCard } from "@/components/inspector/crypto-value-card";
@@ -83,21 +82,6 @@ export function VerificationResult({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {report.status === "VALID" ? (
-            <SecureSignMascot
-              character="voxel-dog"
-              mood="celebrating"
-              size="sm"
-              showSpeechBubble={false}
-            />
-          ) : (
-            <SecureSignMascot
-              character="security-bot"
-              mood="warning"
-              size="sm"
-              showSpeechBubble={false}
-            />
-          )}
           {report.signatureFile && onInspectCrypto && (
             <GlassButton
               variant="cyan"

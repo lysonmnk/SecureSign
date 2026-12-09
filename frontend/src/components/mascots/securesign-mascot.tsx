@@ -3,24 +3,10 @@
 import React, { useState } from "react";
 import { HelpCircle, Sparkles, X } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
+import { SafeVoxelImage } from "@/components/ui/safe-voxel-image";
 import { cn } from "@/lib/utils/format";
 
-export type MascotCharacter =
-  | "guardian-knight"
-  | "key-vault-pig"
-  | "voxel-dog"
-  | "hash-slime"
-  | "crypto-owl"
-  | "fox-explorer"
-  | "security-bot"
-  | "data-turtle"
-  | "pixel-wizard"
-  | "golden-golem"
-  | "pixel-frog"
-  | "crystal-dragon"
-  | "pink-adventurer"
-  | "energy-guardian"
-  | "companion-duo";
+export type MascotCharacter = "guardian-knight" | "key-vault-pig";
 
 export type MascotMood =
   | "idle"
@@ -35,10 +21,15 @@ export type MascotSize = "sm" | "md" | "lg" | "xl" | "hero";
 
 interface MascotMeta {
   imageSrc: string;
-  dictKey: keyof ReturnType<typeof useApp>["t"]["mascots"];
+  dictKey: "guardianKnight" | "keyVaultPig";
   glowColor: string;
 }
 
+/**
+ * Approved SecureSign mascot registry (strict two-mascot policy):
+ * - Guardian Knight Chicken: Dashboard welcome section only.
+ * - Crowned Pig: Key Vault introduction only.
+ */
 export const MASCOT_REGISTRY: Record<MascotCharacter, MascotMeta> = {
   "guardian-knight": {
     imageSrc: "/images/mascots/guardian-knight-chicken.png",
@@ -49,71 +40,6 @@ export const MASCOT_REGISTRY: Record<MascotCharacter, MascotMeta> = {
     imageSrc: "/images/mascots/key-vault-pig.png",
     dictKey: "keyVaultPig",
     glowColor: "rgba(255, 209, 90, 0.42)",
-  },
-  "voxel-dog": {
-    imageSrc: "/images/mascots/voxel-dog.png",
-    dictKey: "voxelDog",
-    glowColor: "rgba(69, 221, 245, 0.36)",
-  },
-  "hash-slime": {
-    imageSrc: "/images/mascots/hash-slime.png",
-    dictKey: "hashSlime",
-    glowColor: "rgba(69, 221, 245, 0.48)",
-  },
-  "crypto-owl": {
-    imageSrc: "/images/mascots/crypto-owl.png",
-    dictKey: "cryptoOwl",
-    glowColor: "rgba(156, 106, 255, 0.46)",
-  },
-  "fox-explorer": {
-    imageSrc: "/images/mascots/fox-explorer.png",
-    dictKey: "foxExplorer",
-    glowColor: "rgba(255, 181, 71, 0.42)",
-  },
-  "security-bot": {
-    imageSrc: "/images/mascots/security-bot.png",
-    dictKey: "securityBot",
-    glowColor: "rgba(66, 143, 255, 0.48)",
-  },
-  "data-turtle": {
-    imageSrc: "/images/mascots/data-turtle.png",
-    dictKey: "dataTurtle",
-    glowColor: "rgba(52, 211, 153, 0.4)",
-  },
-  "pixel-wizard": {
-    imageSrc: "/images/mascots/pixel-wizard.png",
-    dictKey: "pixelWizard",
-    glowColor: "rgba(156, 106, 255, 0.46)",
-  },
-  "golden-golem": {
-    imageSrc: "/images/mascots/golden-golem.png",
-    dictKey: "goldenGolem",
-    glowColor: "rgba(255, 209, 90, 0.45)",
-  },
-  "pixel-frog": {
-    imageSrc: "/images/mascots/pixel-frog.png",
-    dictKey: "pixelFrog",
-    glowColor: "rgba(52, 211, 153, 0.42)",
-  },
-  "crystal-dragon": {
-    imageSrc: "/images/mascots/crystal-dragon.png",
-    dictKey: "crystalDragon",
-    glowColor: "rgba(156, 106, 255, 0.5)",
-  },
-  "pink-adventurer": {
-    imageSrc: "/images/mascots/pink-adventurer.png",
-    dictKey: "pinkAdventurer",
-    glowColor: "rgba(255, 105, 170, 0.45)",
-  },
-  "energy-guardian": {
-    imageSrc: "/images/mascots/energy-guardian.png",
-    dictKey: "energyGuardian",
-    glowColor: "rgba(69, 221, 245, 0.52)",
-  },
-  "companion-duo": {
-    imageSrc: "/images/mascots/companion-duo.png",
-    dictKey: "companionDuo",
-    glowColor: "rgba(255, 209, 90, 0.48)",
   },
 };
 
@@ -210,8 +136,7 @@ export function SecureSignMascot({
         />
 
         <div className={cn("relative flex items-center justify-center", sizeMap[size])}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <SafeVoxelImage
             src={meta.imageSrc}
             alt={`${copy.name} — ${copy.role}`}
             loading="lazy"

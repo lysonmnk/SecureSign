@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { PixelShieldMark } from "@/components/art/pixel-icons";
+import { SecureSignBlockWordmark } from "@/components/art/securesign-block-wordmark";
 import { ControlsBar } from "@/components/layout/controls-bar";
 import { GlassButton } from "@/components/ui/arcade-button";
 import { PixelBadge } from "@/components/ui/pixel-badge";
@@ -30,9 +31,7 @@ export function GlassNavbar() {
         <Link href="/" className="flex items-center gap-2 group shrink-0">
           <PixelShieldMark className="h-8 w-8 sm:h-9 sm:w-9 transition-transform group-hover:scale-105" />
           <div className="leading-none">
-            <span className="font-display-heading text-base sm:text-lg font-extrabold tracking-wide text-[var(--text-primary)]">
-              SECURE<span className="text-[var(--accent-cyan)]">SIGN</span>
-            </span>
+            <SecureSignBlockWordmark size="brand" as="span" align="left" />
             <span className="mt-0.5 hidden sm:block font-mono text-[10px] tracking-widest text-[var(--text-muted)]">
               {t.common.cryptoTag}
             </span>

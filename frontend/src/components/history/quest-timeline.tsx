@@ -6,6 +6,7 @@ import {
   KeyRound,
   LogIn,
   LogOut,
+  ScrollText,
   ShieldCheck,
   ShieldOff,
   ShieldX,
@@ -14,7 +15,6 @@ import {
 import type { AuditLog } from "@/types/api";
 import { formatTimestamp } from "@/lib/utils/format";
 import { useApp } from "@/components/providers/app-provider";
-import { SecureSignMascot } from "@/components/mascots/securesign-mascot";
 import { PixelBadge, type PixelBadgeTone } from "@/components/ui/pixel-badge";
 
 export function QuestTimeline({ logs }: { logs: AuditLog[] }) {
@@ -22,14 +22,13 @@ export function QuestTimeline({ logs }: { logs: AuditLog[] }) {
 
   if (!logs.length) {
     return (
-      <div className="glass-surface-subtle flex flex-col items-center justify-center rounded-2xl border-dashed p-8 text-center">
-        <SecureSignMascot
-          character="voxel-dog"
-          mood="idle"
-          size="md"
-          layout="vertical"
-          message={t.mascots.voxelDog.empty}
-        />
+      <div className="glass-surface-subtle flex flex-col items-center justify-center gap-2.5 rounded-2xl border-dashed p-8 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--accent-cyan)]/40 bg-[var(--accent-cyan)]/12 text-[var(--accent-cyan)]">
+          <ScrollText className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <p className="max-w-sm text-sm font-medium text-[var(--text-secondary)]">
+          {t.mascots.voxelDog.empty}
+        </p>
       </div>
     );
   }

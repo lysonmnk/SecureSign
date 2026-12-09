@@ -28,7 +28,7 @@ import { useApp } from "@/components/providers/app-provider";
 import { MissionProgress } from "@/components/signing/mission-progress";
 import { DocumentDropzone } from "@/components/signing/document-dropzone";
 import { CryptoValueCard } from "@/components/inspector/crypto-value-card";
-import { SecureSignMascot, type MascotMood } from "@/components/mascots/securesign-mascot";
+import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
 import { GlassButton } from "@/components/ui/arcade-button";
 import { GlassPanel } from "@/components/ui/arcade-card";
 import { PixelBadge } from "@/components/ui/pixel-badge";
@@ -40,7 +40,6 @@ export default function SigningPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
   const [docHash, setDocHash] = useState<DocumentHashResult | null>(null);
-  const [hashingFile, setHashingFile] = useState(false);
 
   const [myRegisteredKeys, setMyRegisteredKeys] = useState<PublicKeyRecord[]>([]);
   const [selectedVaultFingerprint, setSelectedVaultFingerprint] = useState<string>("");
@@ -79,7 +78,6 @@ export default function SigningPage() {
       setDocHash(null);
       return;
     }
-    setHashingFile(true);
     try {
       const bytes = await readFileAsUint8Array(file);
       const digest = await hashDocumentBytes(bytes);
@@ -87,8 +85,6 @@ export default function SigningPage() {
       setDocHash(digest);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to read document bytes.");
-    } finally {
-      setHashingFile(false);
     }
   };
 
@@ -108,15 +104,6 @@ export default function SigningPage() {
           : selectedFile
             ? 1
             : 0;
-
-  const slimeMood: MascotMood =
-    hashingFile || signing
-      ? "working"
-      : error
-        ? "warning"
-        : signedOutput
-          ? "happy"
-          : "idle";
 
   const handleSignDocument = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -224,9 +211,7 @@ export default function SigningPage() {
             />
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="voxel-page-title">
-                  {t.signing.title}
-                </h1>
+                <VoxelBlockText text={t.signing.title} as="h1" size="page" tone="lime" align="left" maxCharsPerLine={14} />
                 <PixelBadge tone="cyan">{t.common.zeroUpload}</PixelBadge>
               </div>
               <p className="mt-1.5 max-w-lg text-sm text-[var(--text-secondary)]">
@@ -234,13 +219,10 @@ export default function SigningPage() {
               </p>
             </div>
           </div>
-          <div className="relative lg:-my-10">
-            <SecureSignMascot
-              character="hash-slime"
-              mood={slimeMood}
-              size="lg"
-              className="max-w-lg"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <PixelBadge tone="lime">SHA-256</PixelBadge>
+            <PixelBadge tone="cyan">ECDSA P-256</PixelBadge>
+            <PixelBadge tone="gold">IEEE-P1363</PixelBadge>
           </div>
         </div>
       </div>
@@ -258,7 +240,7 @@ export default function SigningPage() {
 
       <form onSubmit={handleSignDocument} className="space-y-6">
         {/* STEP 01 */}
-        <GlassPanel title={t.signing.step1Title} subtitle={t.signing.step1Sub} accent="blue">
+        <GlassPanel id="select-document" title={t.signing.step1Title} subtitle={t.signing.step1Sub} accent="blue" className="scroll-mt-24">
           <DocumentDropzone
             label={t.signing.docLabel}
             selectedFile={selectedFile}
@@ -278,9 +260,11 @@ export default function SigningPage() {
 
         {/* STEP 02 */}
         <GlassPanel
+          id="select-key"
           title={t.signing.step2Title}
           subtitle={t.signing.step2Sub}
           accent="gold"
+          className="scroll-mt-24"
           headerRight={
             <Link href="/keys" className="font-mono text-xs text-[var(--accent-gold)] hover:underline">
               {t.signing.openVault}
@@ -366,7 +350,7 @@ export default function SigningPage() {
         </GlassPanel>
 
         {/* STEP 03 & 04 */}
-        <GlassPanel title={t.signing.step3Title} subtitle={t.signing.step3Sub} accent="purple">
+        <GlassPanel id="sign-action" title={t.signing.step3Title} subtitle={t.signing.step3Sub} accent="purple" className="scroll-mt-24">
           <div className="grid gap-4 sm:grid-cols-12 sm:items-end">
             <div className="space-y-1.5 sm:col-span-8">
               <div className="flex items-center justify-between">
@@ -425,6 +409,7 @@ export default function SigningPage() {
       </form>
 
       {/* STEP 05 + Pixel Frog Courier */}
+      <div id="signature-output" className="scroll-mt-24">
       {signedOutput && (
         <GlassPanel
           title={t.signing.step5Title}
@@ -453,15 +438,12 @@ export default function SigningPage() {
             </div>
           }
         >
-          <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2.5 rounded-xl border border-[var(--status-valid)]/70 bg-[var(--status-valid-bg)] px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--status-valid)]" aria-hidden="true" />
-              <span>
-                <strong>{t.signing.signatureReady}</strong> {signedOutput.signatureFile.document.file_name} ·{" "}
-                {backendSaveNote}
-              </span>
-            </div>
-            <SecureSignMascot character="pixel-frog" mood="happy" size="sm" className="max-w-sm" />
+          <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-[var(--status-valid)]/70 bg-[var(--status-valid-bg)] px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--status-valid)]" aria-hidden="true" />
+            <span>
+              <strong>{t.signing.signatureReady}</strong> {signedOutput.signatureFile.document.file_name} ·{" "}
+              {backendSaveNote}
+            </span>
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
@@ -490,6 +472,7 @@ export default function SigningPage() {
           </div>
         </GlassPanel>
       )}
+      </div>
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
 import { PixelShieldMark } from "@/components/art/pixel-icons";
+import { SecureSignBlockWordmark } from "@/components/art/securesign-block-wordmark";
 import { ControlsBar } from "@/components/layout/controls-bar";
 import { PixelBadge } from "@/components/ui/pixel-badge";
 import { cn } from "@/lib/utils/format";
@@ -53,9 +54,7 @@ export function GlassSidebar() {
         >
           <PixelShieldMark className="h-8 w-8 shrink-0" />
           <div className="min-w-0 leading-none">
-            <span className="block font-display-heading text-base font-extrabold tracking-wider text-[var(--text-primary)]">
-              SECURE<span className="text-[var(--accent-cyan)]">SIGN</span>
-            </span>
+            <SecureSignBlockWordmark size="brand" as="span" align="left" />
             <span className="mt-1 block font-mono text-[10px] text-[var(--text-muted)]">
               PIXEL GLASS CRYPTO
             </span>

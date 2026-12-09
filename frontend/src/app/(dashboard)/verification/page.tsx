@@ -14,7 +14,7 @@ import { listPublicKeys } from "@/lib/api/keys";
 import { saveVerificationReport } from "@/lib/api/verification";
 import { useApp } from "@/components/providers/app-provider";
 import { PortalIllustration, type PortalMood } from "@/components/art/portal-illustration";
-import { SecureSignMascot, type MascotMood } from "@/components/mascots/securesign-mascot";
+import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
 import { DocumentDropzone } from "@/components/signing/document-dropzone";
 import { VerificationResult } from "@/components/verification/verification-result";
 import { GlassButton } from "@/components/ui/arcade-button";
@@ -68,14 +68,6 @@ export default function VerificationPage() {
         ? "invalid"
         : "indeterminate"
     : "idle";
-
-  const golemMood: MascotMood = verifying
-    ? "working"
-    : report?.status === "VALID"
-      ? "celebrating"
-      : report?.status === "INVALID" || report?.status === "INDETERMINATE" || error
-        ? "warning"
-        : "idle";
 
   const handleStartVerification = async () => {
     setError(null);
@@ -196,9 +188,7 @@ export default function VerificationPage() {
             />
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="voxel-page-title">
-                  {t.verification.title}
-                </h1>
+                <VoxelBlockText text={t.verification.title} as="h1" size="page" tone="cyan" align="left" maxCharsPerLine={14} />
                 <PixelBadge tone="purple">{t.verification.badge}</PixelBadge>
               </div>
               <p className="mt-1.5 max-w-lg text-sm text-[var(--text-secondary)]">
@@ -206,13 +196,10 @@ export default function VerificationPage() {
               </p>
             </div>
           </div>
-          <div className="relative lg:-my-10">
-            <SecureSignMascot
-              character="golden-golem"
-              mood={golemMood}
-              size="xl"
-              className="max-w-lg"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <PixelBadge tone="cyan">SHA-256</PixelBadge>
+            <PixelBadge tone="purple">ECDSA VERIFY</PixelBadge>
+            <PixelBadge tone="gold">TRUSTED JWK</PixelBadge>
           </div>
         </div>
       </div>
@@ -269,7 +256,7 @@ export default function VerificationPage() {
 
       {/* Three Clearly Separated Glass Input Panels */}
       <div className="grid gap-5 lg:grid-cols-3">
-        <GlassPanel title={t.verification.input1Title} accent="blue">
+        <GlassPanel id="verify-document" title={t.verification.input1Title} accent="blue" className="scroll-mt-24">
           <DocumentDropzone
             label={t.verification.input1Label}
             compact
@@ -281,7 +268,7 @@ export default function VerificationPage() {
           />
         </GlassPanel>
 
-        <GlassPanel title={t.verification.input2Title} accent="purple">
+        <GlassPanel id="verify-signature" title={t.verification.input2Title} accent="purple" className="scroll-mt-24">
           <DocumentDropzone
             label={t.verification.input2Label}
             compact
@@ -313,7 +300,7 @@ export default function VerificationPage() {
           </div>
         </GlassPanel>
 
-        <GlassPanel title={t.verification.input3Title} accent="gold">
+        <GlassPanel id="verify-key" title={t.verification.input3Title} accent="gold" className="scroll-mt-24">
           <div className="mb-3 flex gap-2">
             <GlassButton
               variant={keyMode === "directory" ? "gold" : "secondary"}
@@ -409,7 +396,7 @@ export default function VerificationPage() {
       </div>
 
       {/* Action Bar */}
-      <div className="flex justify-center">
+      <div id="verify-action" className="flex justify-center scroll-mt-24">
         <GlassButton
           variant="cyan"
           size="lg"

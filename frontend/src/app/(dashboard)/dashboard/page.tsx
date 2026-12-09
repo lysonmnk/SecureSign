@@ -7,23 +7,23 @@ import type { DashboardSummary } from "@/types/api";
 import { fetchDashboardSummary } from "@/lib/api/signatures";
 import { useApp } from "@/components/providers/app-provider";
 import { SecureSignBlockWordmark } from "@/components/art/securesign-block-wordmark";
-import { FeaturedMissionCarousel } from "@/components/dashboard/featured-mission-carousel";
 import {
   DigitalSecurityOverview,
   MissionFeedPanel,
-  ModuleRoomsStrip,
 } from "@/components/dashboard/game-platform-sections";
+import { RuangModulFlipGateway } from "@/components/dashboard/ruang-modul-flip-card";
 import { GlassButton } from "@/components/ui/arcade-button";
 import { GlassCard } from "@/components/ui/arcade-card";
 import { PixelBadge } from "@/components/ui/pixel-badge";
 
 /**
- * MISSION CONTROL — Game-Platform 3-Column + Bottom Module Rooms Composition
+ * MISSION CONTROL — Clean 3-Column Single FlipCard Dashboard
  * Top: Horizontal Glass Navbar (from layout)
- * Left: Compact Digital Security Overview
- * Center: Large Interactive Featured Mission Carousel
- * Right: Mission Feed & Contextual Mascot Assistant
- * Bottom: Horizontal SecureSign Module Rooms
+ * Welcome Hero: Approved Guardian Knight Chicken (ONLY Dashboard mascot) + 3D SECURESIGN Wordmark
+ * Main 3 Columns (~27% | 46% | 27%):
+ *   Left:   Digital Security Overview (KEAMANAN DIGITAL)
+ *   Center: Exactly ONE completely transparent FlipCard gateway to Ruang Modul (/modules)
+ *   Right:  Mascot-free Mission Feed (UMPAN MISI)
  */
 export default function DashboardPage() {
   const { user, authLoading, t } = useApp();
@@ -58,11 +58,11 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6 pt-3">
-      {/* Ultra-Glossy Crystal Welcome Panel: Left Guardian Knight | Center 3D SECURESIGN Block Wordmark | Right Crystal Dragon + Fox Explorer */}
+      {/* Welcome Hero: Approved Guardian Knight Chicken (Left) | Centered 3D SECURESIGN Block Wordmark */}
       <div className="group relative mt-3 overflow-visible rounded-3xl px-5 py-5 sm:px-7 sm:py-6">
         <div aria-hidden="true" className="glass-crystal-shell" />
-        <div className="relative z-10 grid items-center gap-4 md:grid-cols-[200px_1fr] lg:grid-cols-[235px_1fr_235px] xl:grid-cols-[260px_1fr_260px]">
-          {/* LEFT: Anchored Large Guardian Knight with contact shadow */}
+        <div className="relative z-10 grid items-center gap-5 md:grid-cols-[200px_1fr] lg:grid-cols-[235px_1fr_210px] xl:grid-cols-[260px_1fr_250px]">
+          {/* LEFT: Guardian Knight Chicken */}
           <div className="relative -mt-10 mb-0 flex flex-col items-center justify-center md:-mt-14 md:-mb-2 md:-ml-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -76,7 +76,7 @@ export default function DashboardPage() {
             />
           </div>
 
-          {/* CENTER: Heroic 3D Extruded SECURESIGN Block Wordmark + Subtitle + Aligned Primary Actions */}
+          {/* CENTER: Heroic 3D Extruded SECURESIGN Block Wordmark + Subtitle + Primary Actions */}
           <div className="flex min-w-0 flex-col items-center text-center">
             <PixelBadge tone="cyan" pixel className="mb-1.5">
               {t.dashboard.title}
@@ -109,25 +109,18 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* RIGHT: Balanced Voxel Character Duo (Crystal Dragon + Fox Explorer) filling right side cleanly! */}
-          <div className="relative hidden flex-col items-center justify-center lg:-mt-14 lg:-mb-2 lg:-mr-4 lg:flex">
-            <div className="relative flex items-end justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/mascots/fox-explorer.png"
-                alt="Fox Explorer"
-                className="animate-float-bob relative z-20 -mr-10 mb-1 h-24 w-24 object-contain drop-shadow-[0_14px_18px_rgba(6,16,36,0.44)] xl:h-28 xl:w-28"
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/mascots/crystal-dragon.png"
-                alt="Crystal Dragon"
-                className="animate-float-tilt relative z-10 h-52 w-52 object-contain drop-shadow-[0_18px_24px_rgba(6,16,36,0.48)] xl:h-64 xl:w-64"
-              />
-            </div>
+          {/* RIGHT: Crystal Shield Sentinel Hero Companion (balances Guardian Knight cleanly) */}
+          <div className="relative hidden flex-col items-center justify-center lg:-mt-10 lg:-mb-2 lg:-mr-3 lg:flex">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/images/mascots/hero-crystal-sentinel.png"
+              alt="Crystal Shield Sentinel"
+              className="animate-float-gentle relative z-10 h-48 w-48 object-contain drop-shadow-[0_18px_24px_rgba(6,16,36,0.46)] xl:h-60 xl:w-60"
+              style={{ animationDelay: "0.75s" }}
+            />
             <span
               aria-hidden="true"
-              className="pointer-events-none -mt-3 block h-3.5 w-36 rounded-full bg-emerald-950/35 blur-sm"
+              className="pointer-events-none -mt-3 block h-3.5 w-32 rounded-full bg-emerald-950/35 blur-sm"
             />
           </div>
         </div>
@@ -167,30 +160,41 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* CORE GAME-PLATFORM 3-COLUMN COMPOSITION — 23% Left | 52% Center Carousel | 25% Right Feed */}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(250px,23%)_minmax(0,1fr)_minmax(280px,25%)]">
-        {/* LEFT (23%): Compact Content-Driven Digital Security Overview */}
+      {/* MAIN 3-COLUMN COMPOSITION — 27% Digital Security | 46% Single Transparent FlipCard | 27% Mission Feed */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(250px,27%)_minmax(0,1fr)_minmax(250px,27%)]">
+        {/* 1. LEFT (27%): Digital Security Overview */}
         <div className="min-w-0">
           <DigitalSecurityOverview summary={summary} loading={loading} />
         </div>
 
-        {/* CENTER (52%): Visually Dominant Crystal Mission Carousel */}
-        <div className="flex min-w-0 items-start justify-center">
-          <FeaturedMissionCarousel className="w-full" />
+        {/* 2. CENTER (46%): Single Completely Transparent FlipCard Gateway */}
+        <div className="flex min-w-0 items-center justify-center overflow-visible">
+          <RuangModulFlipGateway />
         </div>
 
-        {/* RIGHT (25%): Compact Content-Driven Mission Feed & Readable Security Bot */}
-        <div className="min-w-0">
+        {/* 3. RIGHT (27%): Clean Mission Feed + Crowned Pig in Bottom-Right */}
+        <div className="flex min-w-0 flex-col gap-4">
           <MissionFeedPanel
             logs={summary?.recent_activities ?? []}
             loading={loading}
             error={error}
           />
+          <div className="pointer-events-none flex justify-end pr-2 select-none">
+            <div className="relative flex flex-col items-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/mascots/key-vault-pig.png"
+                alt="Key Vault Pig"
+                className="animate-float-gentle h-36 w-36 object-contain drop-shadow-[0_16px_22px_rgba(6,16,36,0.44)] sm:h-44 sm:w-44 lg:h-48 lg:w-48"
+              />
+              <span
+                aria-hidden="true"
+                className="-mt-3 block h-3 w-28 rounded-full bg-emerald-950/35 blur-sm"
+              />
+            </div>
+          </div>
         </div>
       </div>
-
-      {/* BOTTOM: Horizontal SecureSign Module Rooms */}
-      <ModuleRoomsStrip />
     </div>
   );
 }

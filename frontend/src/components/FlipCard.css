@@ -1,0 +1,197 @@
+.flip-card {
+  --fc-w: 300px;
+  --fc-h: 400px;
+  --fc-radius: 22px;
+  --fc-bg: transparent;
+  --fc-ink: #f5f5f5;
+  --fc-shadow: #000000;
+  --fc-shadow-o: 0.45;
+  --fc-glare: 0.22;
+
+  position: relative;
+  display: inline-block;
+  width: var(--fc-w);
+  max-width: 100%;
+  height: var(--fc-h);
+  border-radius: var(--fc-radius);
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+}
+
+.flip-card[data-axis='x'] {
+  touch-action: pan-x;
+}
+
+.flip-card[data-draggable] {
+  cursor: grab;
+}
+
+.flip-card[data-dragging] {
+  cursor: grabbing;
+}
+
+.flip-card[data-disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.flip-card:focus,
+.flip-card:focus-visible {
+  outline: none;
+}
+
+.flip-card__shadow {
+  position: absolute;
+  inset: 14% 11% -5%;
+  border-radius: var(--fc-radius);
+  background: color-mix(in srgb, var(--fc-shadow) calc(var(--fc-shadow-o) * 100%), transparent);
+  filter: blur(22px);
+  pointer-events: none;
+}
+
+.flip-card__rotor {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.flip-card__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--fc-radius);
+  background: var(--fc-bg);
+  color: var(--fc-ink);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-card__face img {
+  -webkit-user-drag: none;
+}
+
+.flip-card__face--back {
+  transform: rotateY(180deg);
+}
+
+.flip-card[data-axis='x'] .flip-card__face--back {
+  transform: rotateX(180deg);
+}
+
+.flip-card__glare {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle farthest-side at var(--fc-gx, 50%) var(--fc-gy, 50%),
+    rgba(255, 255, 255, var(--fc-glare)) 0%,
+    rgba(255, 255, 255, calc(var(--fc-glare) * 0.76)) 12%,
+    rgba(255, 255, 255, calc(var(--fc-glare) * 0.5)) 26%,
+    rgba(255, 255, 255, calc(var(--fc-glare) * 0.28)) 42%,
+    rgba(255, 255, 255, calc(var(--fc-glare) * 0.12)) 60%,
+    rgba(255, 255, 255, calc(var(--fc-glare) * 0.04)) 78%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  opacity: var(--fc-sheen, 0);
+  pointer-events: none;
+}
+
+.flip-card[data-fade] .flip-card__face {
+  transform: none;
+  opacity: 0;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
+  transition: opacity 200ms ease;
+}
+
+.flip-card[data-fade='front'] .flip-card__face--front,
+.flip-card[data-fade='back'] .flip-card__face--back {
+  opacity: 1;
+}
+
+/* Scoped SecureSign Dual-Surface FlipCard — Glossy Poster Front | Dark Midnight Glass Back */
+.securesign-flipcard .flip-card__face {
+  border: none;
+}
+
+.securesign-flipcard .flip-card__face--front {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+/* Polished acrylic glossy reflection overlay on front poster */
+.securesign-flipcard .ss-glossy-coating {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      132deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.14) 24%,
+      rgba(255, 255, 255, 0.02) 44%,
+      rgba(255, 255, 255, 0) 56%,
+      rgba(120, 230, 255, 0.10) 78%,
+      rgba(255, 255, 255, 0.18) 100%
+    );
+  mix-blend-mode: screen;
+}
+
+.securesign-flipcard .ss-glossy-sweep {
+  position: absolute;
+  inset: -40% -80%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(255, 255, 255, 0.44) 50%,
+    rgba(190, 245, 255, 0.16) 54%,
+    transparent 62%
+  );
+  transform: translateX(-55%) rotate(8deg);
+  transition: transform 850ms cubic-bezier(0.22, 1, 0.36, 1), opacity 350ms ease;
+  opacity: 0.65;
+}
+
+.securesign-flipcard:hover .ss-glossy-sweep {
+  transform: translateX(55%) rotate(8deg);
+  opacity: 0.95;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .securesign-flipcard .ss-glossy-sweep {
+    transition: none;
+    transform: translateX(-18%) rotate(8deg);
+  }
+}
+
+.securesign-flipcard .flip-card__face--back {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(16, 25, 35, 0.94) 0%,
+      rgba(23, 35, 50, 0.91) 100%
+    );
+  backdrop-filter: blur(12px) saturate(120%);
+  -webkit-backdrop-filter: blur(12px) saturate(120%);
+  border: none;
+  box-shadow: none;
+  color: #f0f4f8;
+}
+
+[data-theme='dark'] .securesign-flipcard .flip-card__face--back {
+  background:
+    linear-gradient(
+      145deg,
+      rgba(12, 20, 31, 0.93) 0%,
+      rgba(19, 31, 46, 0.90) 100%
+    );
+  box-shadow: none;
+}

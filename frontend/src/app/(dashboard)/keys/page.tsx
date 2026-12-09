@@ -28,6 +28,7 @@ import { listPublicKeys, registerPublicKey, revokePublicKey } from "@/lib/api/ke
 import { downloadJsonFile } from "@/lib/utils/format";
 import { useApp } from "@/components/providers/app-provider";
 import { KeyInventoryCard } from "@/components/keys/key-inventory-card";
+import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
 import { SecureSignMascot, type MascotMood } from "@/components/mascots/securesign-mascot";
 import { GlassButton } from "@/components/ui/arcade-button";
 import { GlassCard, GlassPanel } from "@/components/ui/arcade-card";
@@ -106,6 +107,23 @@ export default function KeysPage() {
     }
     void loadKeys();
   }, [loadKeys, user, scope]);
+
+  // Honor deep-link actions from interactive Module Folders (/keys?action=generate | import or #public-keys)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get("action");
+    if (action === "generate") {
+      setGenError(null);
+      setGenOpen(true);
+    } else if (action === "import") {
+      setImportError(null);
+      setImportOpen(true);
+    }
+    if (window.location.hash === "#public-keys") {
+      setScope("directory");
+    }
+  }, []);
 
   const localVaultByFingerprint = useMemo(() => {
     const map = new Map<string, (typeof localVaultKeys)[number]>();
@@ -327,9 +345,7 @@ export default function KeysPage() {
               className="animate-float-gentle -my-8 -ml-2 hidden h-36 w-36 shrink-0 object-contain drop-shadow-[0_18px_24px_rgba(3,10,24,0.48)] sm:block lg:h-44 lg:w-44"
             />
             <div className="space-y-2">
-              <h1 className="voxel-page-title">
-                {t.keys.title}
-              </h1>
+              <VoxelBlockText text={t.keys.title} as="h1" size="page" tone="gold" align="left" />
               <p className="max-w-lg text-sm text-[var(--text-secondary)]">{t.keys.subtitle}</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <GlassButton
@@ -461,21 +477,14 @@ export default function KeysPage() {
             onRevoke={() => setRevokeTarget(featuredKey)}
           />
         ) : (
-          /* Compact Horizontal 2-Column Empty State (Left: Golden Golem 200px + 3D Key | Right: Copy + Primary/Secondary CTAs) */
+          /* Compact Horizontal 2-Column Empty State (Left: 3D Golden Cryptographic Key | Right: Copy + Primary/Secondary CTAs) */
           <div className="glass-surface-subtle relative flex flex-col items-center gap-6 overflow-visible rounded-2xl border-dashed px-6 py-5 md:flex-row md:items-center md:justify-between">
-            <div className="flex shrink-0 items-end justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/mascots/golden-golem.png"
-                alt="Golden Guardian Golem"
-                className="animate-float-gentle -my-4 h-44 w-44 object-contain drop-shadow-[0_16px_22px_rgba(3,10,24,0.46)] sm:h-52 sm:w-52"
-              />
+            <div className="flex shrink-0 items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/images/props/voxel-key.png"
-                alt=""
-                aria-hidden="true"
-                className="animate-float-tilt -ml-8 h-24 w-24 object-contain drop-shadow-[0_12px_16px_rgba(3,10,24,0.42)]"
+                alt="3D Golden Cryptographic Key"
+                className="animate-float-gentle -my-2 h-36 w-36 object-contain drop-shadow-[0_16px_22px_rgba(3,10,24,0.44)] sm:h-40 sm:w-40"
               />
             </div>
 
@@ -564,9 +573,11 @@ export default function KeysPage() {
 
       {/* Inventory Grid */}
       <GlassPanel
+        id="public-keys"
         title={scope === "mine" ? t.keys.myKeys : t.keys.directory}
         subtitle={t.keys.showcaseSub}
         accent="blue"
+        className="scroll-mt-24"
       >
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">

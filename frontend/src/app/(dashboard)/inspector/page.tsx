@@ -11,7 +11,7 @@ import { formatBytes, formatTimestamp } from "@/lib/utils/format";
 import { useApp } from "@/components/providers/app-provider";
 import { DocumentDropzone } from "@/components/signing/document-dropzone";
 import { CryptoValueCard } from "@/components/inspector/crypto-value-card";
-import { SecureSignMascot } from "@/components/mascots/securesign-mascot";
+import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
 import { GlassButton } from "@/components/ui/arcade-button";
 import { GlassPanel } from "@/components/ui/arcade-card";
 import { PixelBadge } from "@/components/ui/pixel-badge";
@@ -101,9 +101,7 @@ export default function InspectorPage() {
             />
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="voxel-page-title">
-                  {t.inspector.title}
-                </h1>
+                <VoxelBlockText text={t.inspector.title} as="h1" size="page" tone="violet" align="left" />
                 <PixelBadge tone="purple">IEEE-P1363 · RFC 7638 · JWK</PixelBadge>
               </div>
               <p className="mt-1.5 max-w-lg text-sm text-[var(--text-secondary)]">
@@ -111,13 +109,10 @@ export default function InspectorPage() {
               </p>
             </div>
           </div>
-          <div className="relative lg:-my-10">
-            <SecureSignMascot
-              character="crypto-owl"
-              mood={activeSignature ? "happy" : "idle"}
-              size="lg"
-              className="max-w-lg"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <PixelBadge tone="purple">SHA-256</PixelBadge>
+            <PixelBadge tone="cyan">ECDSA r || s</PixelBadge>
+            <PixelBadge tone="gold">Q(x, y)</PixelBadge>
           </div>
         </div>
       </div>
@@ -207,7 +202,7 @@ export default function InspectorPage() {
 
       {activeSignature && derived ? (
         <div className="space-y-6">
-          <GlassPanel title={t.inspector.sec1} accent="lime">
+          <GlassPanel id="sha256-digest" title={t.inspector.sec1} accent="lime" className="scroll-mt-24">
             <div className="grid gap-3 lg:grid-cols-2">
               <CryptoValueCard
                 label="Document SHA-256 (Hexadecimal)"
@@ -225,9 +220,11 @@ export default function InspectorPage() {
           </GlassPanel>
 
           <GlassPanel
+            id="ecdsa-components"
             title={t.inspector.sec2}
             subtitle={t.inspector.sec2Sub}
             accent="cyan"
+            className="scroll-mt-24"
             headerRight={
               <div className="flex flex-wrap gap-1.5">
                 <PixelBadge tone="cyan">{activeSignature.signature.algorithm}</PixelBadge>
@@ -237,9 +234,6 @@ export default function InspectorPage() {
               </div>
             }
           >
-            <div className="mb-4">
-              <SecureSignMascot character="pixel-wizard" mood="happy" size="sm" />
-            </div>
             <div className="grid gap-3 lg:grid-cols-2">
               <CryptoValueCard
                 label="Signature Component r (Hex)"
@@ -281,8 +275,10 @@ export default function InspectorPage() {
           </GlassPanel>
 
           <GlassPanel
+            id="public-jwk"
             title={t.inspector.sec3}
             accent="gold"
+            className="scroll-mt-24"
             headerRight={
               <div className="flex gap-1.5">
                 <PixelBadge tone="gold">kty: {activeSignature.public_key.kty}</PixelBadge>
@@ -304,7 +300,7 @@ export default function InspectorPage() {
             </div>
           </GlassPanel>
 
-          <GlassPanel title={t.inspector.sec4} accent="blue">
+          <GlassPanel id="rfc7638-fingerprint" title={t.inspector.sec4} accent="blue" className="scroll-mt-24">
             <div className="grid gap-3 lg:grid-cols-2">
               <CryptoValueCard
                 label="Live Computed RFC 7638 SHA-256 Thumbprint"
@@ -365,16 +361,16 @@ export default function InspectorPage() {
           </GlassPanel>
         </div>
       ) : (
-        /* Compact Horizontal 2-Column Empty State (Left: Pixel Wizard 192px | Right: Copy + Actions) */
+        /* Compact Horizontal 2-Column Empty State (Left: 3D Cryptographic Crystal | Right: Copy + Actions) */
         <div className="group relative overflow-visible rounded-3xl px-6 py-5">
           <div aria-hidden="true" className="glass-crystal-shell" />
           <div className="relative z-10 flex flex-col items-center gap-6 md:flex-row md:items-center">
-            <div className="flex shrink-0 items-end justify-center">
+            <div className="flex shrink-0 items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/mascots/pixel-wizard.png"
-                alt="Pixel Wizard"
-                className="animate-float-tilt -my-4 h-44 w-44 object-contain drop-shadow-[0_16px_22px_rgba(3,10,24,0.45)] sm:h-48 sm:w-48"
+                src="/images/props/voxel-crypto-crystal.png"
+                alt="3D Cryptographic Crystal"
+                className="animate-float-gentle -my-2 h-36 w-36 object-contain drop-shadow-[0_16px_22px_rgba(3,10,24,0.44)] sm:h-40 sm:w-40"
               />
             </div>
 

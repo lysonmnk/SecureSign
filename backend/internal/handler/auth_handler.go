@@ -90,13 +90,20 @@ func (h *AuthHandler) Login(c *gin.Context) {
 	})
 }
 
+func (h *AuthHandler) cookieSameSite() http.SameSite {
+	if h.cfg.CookieSecure {
+		return http.SameSiteNoneMode
+	}
+	return http.SameSiteLaxMode
+}
+
 func (h *AuthHandler) Logout(c *gin.Context) {
 	user := middleware.CurrentUser(c)
 	token := middleware.CurrentToken(c)
 	if user != nil {
 		_ = h.authSvc.Logout(token, user.ID)
 	}
-	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetSameSite(h.cookieSameSite())
 	c.SetCookie(middleware.SessionCookieName, "", -1, "/", "", h.cfg.CookieSecure, true)
 	response.OK(c, http.StatusOK, gin.H{"logged_out": true})
 }
@@ -163,6 +170,6 @@ func (h *AuthHandler) RevokeSession(c *gin.Context) {
 
 func (h *AuthHandler) setSessionCookie(c *gin.Context, token string) {
 	maxAge := h.cfg.SessionTTLHours * 3600
-	c.SetSameSite(http.SameSiteLaxMode)
+	c.SetSameSite(h.cookieSameSite())
 	c.SetCookie(middleware.SessionCookieName, token, maxAge, "/", "", h.cfg.CookieSecure, true)
 }

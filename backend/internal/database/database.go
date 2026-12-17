@@ -2,6 +2,7 @@ package database
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"github.com/lysonmnk/securesign/backend/internal/config"
@@ -33,6 +34,21 @@ func Connect(cfg config.Config) (*gorm.DB, error) {
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to open database: %w", err)
+	}
+
+	// Tune connection pooling & SQLite WAL pragmas for smooth concurrency
+	if sqlDB, err := db.DB(); err == nil {
+		if cfg.DBDriver == "sqlite" {
+			sqlDB.SetMaxOpenConns(1)
+			db.Exec("PRAGMA journal_mode=WAL;")
+			db.Exec("PRAGMA synchronous=NORMAL;")
+			db.Exec("PRAGMA busy_timeout=5000;")
+			db.Exec("PRAGMA foreign_keys=ON;")
+		} else {
+			sqlDB.SetMaxOpenConns(25)
+			sqlDB.SetMaxIdleConns(10)
+			sqlDB.SetConnMaxLifetime(5 * time.Minute)
+		}
 	}
 
 	if err := AutoMigrate(db); err != nil {

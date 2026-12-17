@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import {
   LogOut,
   Monitor,
@@ -10,8 +11,6 @@ import {
   ShieldCheck,
   Sun,
   Trash2,
-  Volume2,
-  VolumeX,
 } from "lucide-react";
 import type { UserSession } from "@/types/api";
 import {
@@ -21,12 +20,26 @@ import {
 } from "@/lib/api/auth";
 import { formatTimestamp } from "@/lib/utils/format";
 import { useApp, type ThemePreference } from "@/components/providers/app-provider";
-import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
-import { GlassButton } from "@/components/ui/arcade-button";
-import { GlassCard, GlassPanel } from "@/components/ui/arcade-card";
-import { GlassInput } from "@/components/ui/arcade-input";
-import { PixelBadge, PixelStatus } from "@/components/ui/pixel-badge";
+import { SegmentedControl } from "@/components/motion/segmented-control";
+import { MetaBadge, StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SectionPanel, Skeleton } from "@/components/ui/card";
+import { ModalDialog } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import {
+  APPLE_EASE,
+  EXIT_FAST,
+  INSTANT_TRANSITION,
+  STAGGER_MAX_ITEMS,
+  STAGGER_STEP,
+  useMotionAllowed,
+} from "@/lib/motion/presets";
 
+/**
+ * macOS-Style Grouped Settings (/settings)
+ * Profile, Appearance & Accessibility (Theme, Language, Reduce Motion — zero arcade audio),
+ * and Active Sessions with confirmation dialog & Exit Animation.
+ */
 export default function SettingsPage() {
   const router = useRouter();
   const {
@@ -40,12 +53,11 @@ export default function SettingsPage() {
     setThemePreference,
     locale,
     setLocale,
-    soundSettings,
-    updateSoundSettings,
-    playSound,
     t,
     pushToast,
   } = useApp();
+  const isEn = locale === "en";
+  const motionAllowed = useMotionAllowed();
 
   const [fullName, setFullName] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
@@ -55,6 +67,8 @@ export default function SettingsPage() {
   const [sessions, setSessions] = useState<UserSession[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
   const [loadingSessions, setLoadingSessions] = useState(false);
+  const [revokeTarget, setRevokeTarget] = useState<UserSession | null>(null);
+  const [revokingId, setRevokingId] = useState<number | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -88,415 +102,375 @@ export default function SettingsPage() {
     try {
       const updated = await updateUserProfile(fullName);
       setAuthenticatedUser(updated);
-      setProfileMsg(t.settings.profileSaved);
-      playSound("verifyValid");
+      setProfileMsg(isEn ? "Profile updated." : "Profil berhasil diperbarui.");
       pushToast({
         tone: "success",
-        title: t.settings.profileTitle,
-        description: t.settings.profileSaved,
+        title: isEn ? "Profile saved" : "Profil disimpan",
+        description: updated.full_name,
       });
     } catch (err) {
-      playSound("error");
       setProfileErr(err instanceof Error ? err.message : "Failed to update profile.");
     } finally {
       setSavingProfile(false);
     }
   };
 
-  const handleRevokeSession = async (id: number) => {
-    await revokeUserSession(id);
-    if (id === currentSessionId) {
-      await logout();
-      router.push("/login");
-      return;
+  const handleConfirmRevokeSession = async () => {
+    if (!revokeTarget) return;
+    const targetId = revokeTarget.id;
+    setRevokingId(targetId);
+    try {
+      await revokeUserSession(targetId);
+      setSessions((prev) => prev.filter((s) => s.id !== targetId));
+      setRevokeTarget(null);
+      pushToast({
+        tone: "info",
+        title: isEn ? "Session revoked" : "Sesi dicabut",
+      });
+      if (targetId === currentSessionId) {
+        await logout();
+        router.push("/login");
+      }
+    } finally {
+      setRevokingId(null);
     }
-    await loadSessions();
   };
-
-  const handleLogout = async () => {
-    await logout();
-    router.push("/login");
-  };
-
-  const themeOptions: Array<{ value: ThemePreference; label: string; icon: React.ReactNode }> = [
-    { value: "light", label: t.common.daylightLabel, icon: <Sun className="h-3.5 w-3.5" /> },
-    { value: "dark", label: t.common.nightLabel, icon: <Moon className="h-3.5 w-3.5" /> },
-    { value: "system", label: "SYSTEM", icon: <Monitor className="h-3.5 w-3.5" /> },
-  ];
 
   return (
-    <div className="space-y-6">
-      <GlassCard elevated accent="blue" className="p-5 sm:p-6">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <VoxelBlockText text={t.settings.title} as="h1" size="page" tone="crystal" align="left" />
-            <p className="mt-2 text-sm text-[var(--text-secondary)]">{t.settings.subtitle}</p>
-          </div>
-          <div className="glass-surface-subtle flex items-center gap-3 rounded-2xl px-4 py-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--status-valid)]/40 bg-[var(--status-valid-bg)] text-[var(--status-valid)]">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="text-xs">
-              <span className="block font-mono font-bold uppercase text-[var(--text-primary)]">
-                {profileErr ? "ACTION REQUIRED" : loadingSessions ? "SYNCING..." : "SYSTEM READY"}
-              </span>
-              <span className="text-[var(--text-secondary)]">{t.mascots.securityBot.idle}</span>
+    <div className="mx-auto max-w-[820px] space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]">
+          {t.nav.settings}
+        </h1>
+        <p className="text-sm text-[var(--text-secondary)]">
+          {isEn
+            ? "Manage appearance, accessibility preferences, profile identity, and active sessions."
+            : "Kelola tampilan, preferensi aksesibilitas, profil akun, dan sesi login aktif."}
+        </p>
+      </div>
+
+      {/* Group 1: Appearance & Accessibility */}
+      <SectionPanel
+        specular
+        title={isEn ? "Appearance & Accessibility" : "Tampilan & Aksesibilitas"}
+        description={
+          isEn
+            ? "System preferences are honored automatically; override locally whenever needed."
+            : "Preferensi sistem dihormati otomatis; Anda dapat menyesuaikannya secara lokal kapan saja."
+        }
+      >
+        <div className="divide-y divide-[var(--border-subtle)]">
+          {/* Theme */}
+          <div className="flex flex-wrap items-center justify-between gap-4 py-3.5 first:pt-0">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {isEn ? "Appearance" : "Mode Tampilan"}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {isEn
+                  ? "Follow macOS/OS appearance or lock Light / Dark mode."
+                  : "Ikuti tampilan sistem atau pilih Mode Terang / Mode Gelap."}
+              </p>
             </div>
+            <SegmentedControl<ThemePreference>
+              layoutId="settings-theme-thumb"
+              ariaLabel={isEn ? "Appearance mode" : "Mode tampilan"}
+              value={themePreference}
+              onChange={setThemePreference}
+              options={[
+                {
+                  value: "system",
+                  label: isEn ? "System" : "Sistem",
+                  icon: <Monitor className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+                {
+                  value: "light",
+                  label: isEn ? "Light" : "Terang",
+                  icon: <Sun className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+                {
+                  value: "dark",
+                  label: isEn ? "Dark" : "Gelap",
+                  icon: <Moon className="h-3.5 w-3.5" aria-hidden="true" />,
+                },
+              ]}
+            />
+          </div>
+
+          {/* Language */}
+          <div className="flex flex-wrap items-center justify-between gap-4 py-3.5">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {isEn ? "Interface Language" : "Bahasa Antarmuka"}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {isEn
+                  ? "Switch immediately between Bahasa Indonesia and English."
+                  : "Beralih seketika antara Bahasa Indonesia dan English."}
+              </p>
+            </div>
+            <SegmentedControl
+              layoutId="settings-locale-thumb"
+              ariaLabel={t.common.switchLanguage}
+              value={locale}
+              onChange={setLocale}
+              options={[
+                { value: "id", label: "Bahasa Indonesia" },
+                { value: "en", label: "English" },
+              ]}
+            />
+          </div>
+
+          {/* Reduce Motion */}
+          <div className="flex flex-wrap items-center justify-between gap-4 py-3.5 last:pb-0">
+            <div>
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                {isEn ? "Reduce Motion" : "Kurangi Animasi (Reduce Motion)"}
+              </p>
+              <p className="text-xs text-[var(--text-muted)]">
+                {isEn
+                  ? "Disables spring transitions, morphing, stagger, and rolling numbers immediately."
+                  : "Menonaktifkan transisi spring, morph, stagger, dan rolling numbers secara instan."}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={reducedMotionOverride}
+              onClick={() => setReducedMotionOverride(!reducedMotionOverride)}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                reducedMotionOverride
+                  ? "border-[var(--accent-fill)] bg-[var(--accent-fill)]"
+                  : "border-[var(--border-default)] bg-[var(--bg-recessed)]"
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                  reducedMotionOverride ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
           </div>
         </div>
-      </GlassCard>
+      </SectionPanel>
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
-          {!authLoading && !user ? (
-            <GlassCard accent="gold" className="p-6">
-              <h2 className="font-display-heading text-lg font-bold text-[var(--accent-gold)]">
-                {t.settings.authTitle}
-              </h2>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">{t.settings.authDesc}</p>
-              <div className="mt-4">
-                <Link href="/login">
-                  <GlassButton variant="gold" size="sm" pixelText>
-                    {t.common.signIn}
-                  </GlassButton>
-                </Link>
-              </div>
-            </GlassCard>
-          ) : (
-            <>
-              <GlassPanel title={t.settings.profileTitle} accent="blue">
-                <form onSubmit={handleSaveProfile} className="space-y-4">
-                  {profileMsg && (
-                    <div
-                      role="status"
-                      className="rounded-xl border border-[var(--status-valid)] bg-[var(--status-valid-bg)] px-3 py-2 text-xs text-[var(--status-valid)]"
-                    >
-                      {profileMsg}
-                    </div>
-                  )}
-                  {profileErr && (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-[var(--status-invalid)] bg-[var(--status-invalid-bg)] px-3 py-2 text-xs text-[var(--status-invalid)]"
-                    >
-                      {profileErr}
-                    </div>
-                  )}
-
-                  <GlassInput
-                    id="settings-full-name"
-                    label={t.auth.fullName}
-                    autoComplete="name"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                  />
-                  <GlassInput
-                    id="settings-email"
-                    label={t.auth.email}
-                    value={user?.email || ""}
-                    disabled
-                    hint={t.settings.emailImmutable}
-                  />
-
-                  <div className="flex justify-end">
-                    <GlassButton type="submit" variant="cyan" size="sm" loading={savingProfile}>
-                      {t.settings.saveProfile}
-                    </GlassButton>
-                  </div>
-                </form>
-              </GlassPanel>
-
-              <GlassPanel
-                title={t.settings.sessionsTitle}
-                subtitle={t.settings.sessionsSub}
-                accent="purple"
-              >
-                {loadingSessions ? (
-                  <p className="font-mono text-xs text-[var(--text-secondary)]">{t.common.loading}</p>
-                ) : (
-                  <ul className="space-y-2.5">
-                    {sessions.map((s) => {
-                      const isCurrent = s.id === currentSessionId;
-                      const isRevoked = Boolean(s.revoked_at);
-                      return (
-                        <li
-                          key={s.id}
-                          className="glass-surface-subtle flex flex-wrap items-center justify-between gap-3 rounded-xl p-3 text-xs"
-                        >
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-semibold text-[var(--text-primary)]">
-                                Session #{s.id}
-                              </span>
-                              {isCurrent && <PixelBadge tone="lime">{t.settings.currentTag}</PixelBadge>}
-                              <PixelStatus status={isRevoked ? "REVOKED" : "ACTIVE"} />
-                            </div>
-                            <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                              {formatTimestamp(s.created_at)} → {formatTimestamp(s.expires_at)}
-                            </p>
-                          </div>
-
-                          {!isRevoked && (
-                            <GlassButton
-                              variant="danger"
-                              size="sm"
-                              leftIcon={<Trash2 className="h-3.5 w-3.5" />}
-                              onClick={() => handleRevokeSession(s.id)}
-                            >
-                              {t.settings.revokeSession}
-                            </GlassButton>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
+      {/* Group 2: Account Profile */}
+      {!authLoading && user ? (
+        <>
+          <SectionPanel
+            specular
+            title={isEn ? "Account Profile" : "Profil Akun"}
+            description={user.email}
+            headerRight={<StatusBadge status="ACTIVE" label={user.account_status} />}
+          >
+            <form onSubmit={handleSaveProfile} className="space-y-4">
+              <AnimatePresence>
+                {profileErr && (
+                  <motion.p
+                    key="p-err"
+                    role="alert"
+                    initial={motionAllowed ? { opacity: 0, y: -4 } : false}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={motionAllowed ? { opacity: 0 } : undefined}
+                    transition={motionAllowed ? EXIT_FAST : INSTANT_TRANSITION}
+                    className="rounded-[10px] border border-[var(--status-invalid-border)] bg-[var(--status-invalid-bg)] px-3.5 py-2 text-xs font-medium text-[var(--status-invalid)]"
+                  >
+                    {profileErr}
+                  </motion.p>
                 )}
-              </GlassPanel>
-            </>
-          )}
+                {profileMsg && (
+                  <motion.p
+                    key="p-ok"
+                    role="status"
+                    initial={motionAllowed ? { opacity: 0, y: -4 } : false}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={motionAllowed ? { opacity: 0 } : undefined}
+                    transition={motionAllowed ? EXIT_FAST : INSTANT_TRANSITION}
+                    className="rounded-[10px] border border-[var(--status-valid-border)] bg-[var(--status-valid-bg)] px-3.5 py-2 text-xs font-medium text-[var(--status-valid)]"
+                  >
+                    {profileMsg}
+                  </motion.p>
+                )}
+              </AnimatePresence>
 
-          {/* Arcade Sound Design Controls */}
-          <GlassPanel title={t.sound.title} subtitle={t.sound.subtitle} accent="lime">
-            <div className="space-y-4 text-xs">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="font-display-heading text-sm font-bold text-[var(--text-primary)]">
-                    {t.sound.enableLabel}
-                  </p>
-                  <p className="text-[var(--text-secondary)]">{t.sound.enableDesc}</p>
-                </div>
-                <GlassButton
-                  variant={soundSettings.enabled ? "lime" : "secondary"}
+              <Input
+                label={t.auth.fullName}
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                required
+                minLength={2}
+                maxLength={150}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <Button
+                  variant="ghost"
                   size="sm"
-                  soundEffect="none"
-                  leftIcon={
-                    soundSettings.enabled ? (
-                      <Volume2 className="h-4 w-4" />
-                    ) : (
-                      <VolumeX className="h-4 w-4" />
-                    )
-                  }
-                  onClick={() => {
-                    const next = !soundSettings.enabled;
-                    updateSoundSettings({ enabled: next, ambientEnabled: next ? soundSettings.ambientEnabled : false });
-                    if (next) playSound("select");
+                  className="text-[var(--status-invalid)] hover:bg-[var(--status-invalid-bg)] hover:text-[var(--status-invalid)]"
+                  leftIcon={<LogOut className="h-4 w-4" />}
+                  onClick={async () => {
+                    await logout();
+                    router.push("/login");
                   }}
                 >
-                  {soundSettings.enabled ? t.common.soundOn : t.common.soundOff}
-                </GlassButton>
-              </div>
-
-              <div className="grid gap-4 border-t border-[var(--glass-border)] pt-4 sm:grid-cols-3">
-                <label className="space-y-1.5">
-                  <div className="flex justify-between font-mono text-[11px]">
-                    <span className="text-[var(--text-secondary)]">{t.sound.masterVolume}</span>
-                    <span className="text-[var(--accent-cyan)]">
-                      {Math.round(soundSettings.masterVolume * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={Math.round(soundSettings.masterVolume * 100)}
-                    disabled={!soundSettings.enabled}
-                    onChange={(e) =>
-                      updateSoundSettings({ masterVolume: Number(e.target.value) / 100 })
-                    }
-                    className="w-full accent-[#45DDF5]"
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <div className="flex justify-between font-mono text-[11px]">
-                    <span className="text-[var(--text-secondary)]">{t.sound.uiVolume}</span>
-                    <span className="text-[var(--accent-lime)]">
-                      {Math.round(soundSettings.uiVolume * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={Math.round(soundSettings.uiVolume * 100)}
-                    disabled={!soundSettings.enabled}
-                    onChange={(e) =>
-                      updateSoundSettings({ uiVolume: Number(e.target.value) / 100 })
-                    }
-                    className="w-full accent-[#C9F34A]"
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <div className="flex justify-between font-mono text-[11px]">
-                    <span className="text-[var(--text-secondary)]">{t.sound.operationVolume}</span>
-                    <span className="text-[var(--accent-gold)]">
-                      {Math.round(soundSettings.operationVolume * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={Math.round(soundSettings.operationVolume * 100)}
-                    disabled={!soundSettings.enabled}
-                    onChange={(e) =>
-                      updateSoundSettings({ operationVolume: Number(e.target.value) / 100 })
-                    }
-                    className="w-full accent-[#FFD15A]"
-                  />
-                </label>
-              </div>
-
-              <div className="space-y-3 border-t border-[var(--glass-border)] pt-4">
-                <label className="flex items-start justify-between gap-4 cursor-pointer">
-                  <span>
-                    <strong className="block text-sm text-[var(--text-primary)]">
-                      {t.sound.ambientLabel}
-                    </strong>
-                    <span className="text-[var(--text-secondary)]">{t.sound.ambientDesc}</span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={soundSettings.ambientEnabled}
-                    disabled={!soundSettings.enabled}
-                    onChange={(e) => updateSoundSettings({ ambientEnabled: e.target.checked })}
-                    className="mt-1 h-4 w-4 accent-[#9C6AFF]"
-                  />
-                </label>
-
-                <label className="block space-y-1.5">
-                  <div className="flex justify-between font-mono text-[11px]">
-                    <span className="text-[var(--text-secondary)]">{t.sound.ambientVolume}</span>
-                    <span className="text-[var(--accent-violet)]">
-                      {Math.round(soundSettings.ambientVolume * 100)}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={Math.round(soundSettings.ambientVolume * 100)}
-                    disabled={!soundSettings.enabled || !soundSettings.ambientEnabled}
-                    onChange={(e) =>
-                      updateSoundSettings({ ambientVolume: Number(e.target.value) / 100 })
-                    }
-                    className="w-full accent-[#9C6AFF]"
-                  />
-                </label>
-              </div>
-
-              <div className="flex justify-end pt-1">
-                <GlassButton
-                  variant="cyan"
-                  size="sm"
-                  soundEffect="none"
-                  disabled={!soundSettings.enabled}
-                  onClick={() => playSound("verifyValid")}
+                  {t.common.logout}
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  loading={savingProfile}
+                  loadingLabel={isEn ? "Saving…" : "Menyimpan…"}
                 >
-                  {t.sound.testButton}
-                </GlassButton>
+                  {t.common.save}
+                </Button>
               </div>
-            </div>
-          </GlassPanel>
-        </div>
+            </form>
+          </SectionPanel>
 
-        <div className="space-y-6 lg:col-span-5">
-          <GlassPanel title={t.settings.prefsTitle} accent="cyan">
-            <div className="space-y-5">
-              <div>
-                <p className="font-display-heading text-sm font-bold text-[var(--text-primary)]">
-                  {t.settings.themeTitle}
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t.settings.themeDesc}</p>
-                <div className="mt-2.5 grid grid-cols-3 gap-2">
-                  {themeOptions.map((opt) => (
-                    <GlassButton
-                      key={opt.value}
-                      variant={themePreference === opt.value ? "cyan" : "secondary"}
-                      size="sm"
-                      soundEffect="none"
-                      leftIcon={opt.icon}
-                      onClick={() => setThemePreference(opt.value)}
-                    >
-                      {opt.label}
-                    </GlassButton>
-                  ))}
-                </div>
+          {/* Group 3: Active Sessions */}
+          <SectionPanel
+            specular
+            title={isEn ? "Active Sessions" : "Sesi Login Aktif"}
+            description={
+              isEn
+                ? "Revoke sessions on devices you no longer recognize."
+                : "Cabut sesi pada perangkat yang tidak lagi Anda gunakan."
+            }
+          >
+            {loadingSessions ? (
+              <div className="space-y-2.5">
+                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-14 w-full" />
               </div>
+            ) : sessions.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                {isEn ? "No active sessions reported." : "Tidak ada sesi aktif tercatat."}
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--border-subtle)]">
+                <AnimatePresence mode="popLayout">
+                  {sessions.map((s, idx) => {
+                    const isCurrent = s.id === currentSessionId;
+                    return (
+                      <motion.div
+                        key={s.id}
+                        layout={motionAllowed ? "position" : undefined}
+                        initial={motionAllowed ? { opacity: 0, y: 6 } : false}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={motionAllowed ? { opacity: 0, x: 12 } : undefined}
+                        transition={
+                          motionAllowed
+                            ? {
+                                duration: 0.2,
+                                delay: idx < STAGGER_MAX_ITEMS ? idx * STAGGER_STEP : 0,
+                                ease: APPLE_EASE,
+                              }
+                            : INSTANT_TRANSITION
+                        }
+                        className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                              Session #{s.id}
+                            </span>
+                            {isCurrent && (
+                              <MetaBadge tone="valid">
+                                {isEn ? "Current" : "Saat ini"}
+                              </MetaBadge>
+                            )}
+                          </div>
+                          <p className="font-mono text-xs text-[var(--text-muted)]">
+                            {isEn ? "Created" : "Dibuat"}: {formatTimestamp(s.created_at)} ·{" "}
+                            {isEn ? "Expires" : "Kedaluwarsa"}: {formatTimestamp(s.expires_at)}
+                          </p>
+                        </div>
 
-              <div className="border-t border-[var(--glass-border)] pt-4">
-                <p className="font-display-heading text-sm font-bold text-[var(--text-primary)]">
-                  {t.settings.langTitle}
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{t.settings.langDesc}</p>
-                <div className="mt-2.5 grid grid-cols-2 gap-2">
-                  <GlassButton
-                    variant={locale === "id" ? "lime" : "secondary"}
-                    size="sm"
-                    soundEffect="none"
-                    onClick={() => setLocale("id")}
-                  >
-                    Bahasa Indonesia (ID)
-                  </GlassButton>
-                  <GlassButton
-                    variant={locale === "en" ? "lime" : "secondary"}
-                    size="sm"
-                    soundEffect="none"
-                    onClick={() => setLocale("en")}
-                  >
-                    English (EN)
-                  </GlassButton>
-                </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-[var(--status-invalid)] hover:bg-[var(--status-invalid-bg)] hover:text-[var(--status-invalid)]"
+                          leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+                          onClick={() => setRevokeTarget(s)}
+                        >
+                          {isEn ? "Revoke" : "Cabut"}
+                        </Button>
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
               </div>
+            )}
+          </SectionPanel>
+        </>
+      ) : (
+        <SectionPanel
+          title={isEn ? "Account" : "Akun"}
+          description={
+            isEn
+              ? "Sign in to edit your profile and manage active login sessions."
+              : "Masuk untuk mengelola profil dan sesi login aktif."
+          }
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <ShieldCheck className="h-4 w-4 text-[var(--status-valid)]" aria-hidden="true" />
+              {isEn ? "Guest session (local crypto available)" : "Mode tamu (kriptografi lokal aktif)"}
+            </span>
+            <Link href="/login">
+              <Button variant="primary" size="sm">
+                {t.common.signIn}
+              </Button>
+            </Link>
+          </div>
+        </SectionPanel>
+      )}
 
-              <div className="border-t border-[var(--glass-border)] pt-4">
-                <label className="flex items-start justify-between gap-4 text-xs text-[var(--text-secondary)] cursor-pointer">
-                  <span>
-                    <strong className="block text-sm text-[var(--text-primary)]">
-                      {t.settings.reduceMotionTitle}
-                    </strong>
-                    {t.settings.reduceMotionDesc}
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={reducedMotionOverride}
-                    onChange={(e) => setReducedMotionOverride(e.target.checked)}
-                    className="mt-1 h-4 w-4 accent-[#45DDF5]"
-                  />
-                </label>
-              </div>
-            </div>
-          </GlassPanel>
-
-          <GlassPanel title={t.settings.securityTitle} accent="neutral">
-            <div className="space-y-3 text-xs text-[var(--text-secondary)]">
-              <div className="glass-surface-subtle flex items-center justify-between rounded-xl p-3">
-                <span>{t.dashboard.accountStatus}</span>
-                <PixelStatus status={user ? "ACTIVE" : "UNREGISTERED"} />
-              </div>
-              <div className="glass-surface-subtle flex items-center gap-2.5 rounded-xl p-3">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--status-valid)]" aria-hidden="true" />
-                <span>{t.settings.securityNote}</span>
-              </div>
-              {user && (
-                <div className="pt-2">
-                  <GlassButton
-                    variant="danger"
-                    size="sm"
-                    leftIcon={<LogOut className="h-4 w-4" />}
-                    onClick={handleLogout}
-                    className="w-full"
-                  >
-                    {t.settings.logoutButton}
-                  </GlassButton>
-                </div>
-              )}
-            </div>
-          </GlassPanel>
-        </div>
-      </div>
+      {/* Confirm Revoke Session Modal */}
+      <ModalDialog
+        open={Boolean(revokeTarget)}
+        onClose={() => revokingId === null && setRevokeTarget(null)}
+        title={isEn ? "Revoke Session?" : "Cabut Sesi?"}
+        description={
+          revokeTarget?.id === currentSessionId
+            ? isEn
+              ? "This is your current session. Revoking it will immediately sign you out."
+              : "Ini adalah sesi Anda saat ini. Mencabutnya akan langsung mengeluarkan Anda."
+            : isEn
+              ? "The selected device will be signed out immediately."
+              : "Perangkat dengan sesi ini akan segera keluar."
+        }
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setRevokeTarget(null)}
+              disabled={revokingId !== null}
+            >
+              {t.common.cancel}
+            </Button>
+            <Button
+              variant="destructive"
+              loading={revokingId !== null}
+              onClick={() => void handleConfirmRevokeSession()}
+            >
+              {isEn ? "Revoke Session" : "Cabut Sesi"}
+            </Button>
+          </>
+        }
+      >
+        {revokeTarget && (
+          <div className="surface-recessed flex items-center gap-3 rounded-[10px] p-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--status-invalid-border)] bg-[var(--status-invalid-bg)] text-[var(--status-invalid)]">
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <p className="font-mono text-xs text-[var(--text-secondary)]">
+              Session #{revokeTarget.id} · {formatTimestamp(revokeTarget.created_at)}
+            </p>
+          </div>
+        )}
+      </ModalDialog>
     </div>
   );
 }

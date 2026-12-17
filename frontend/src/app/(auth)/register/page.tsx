@@ -3,21 +3,24 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowRight, Eye, EyeOff, Lock } from "lucide-react";
 import { registerAccount } from "@/lib/api/auth";
 import { ApiRequestError } from "@/lib/api/client";
 import { useApp } from "@/components/providers/app-provider";
-import { PixelBackground } from "@/components/art/pixel-background";
-import { PixelShieldMark } from "@/components/art/pixel-icons";
-import { SecureSignBlockWordmark, VoxelBlockText } from "@/components/art/securesign-block-wordmark";
+import { EllipticCurveArt } from "@/components/crypto-art/elliptic-curve-art";
+import { SecureSignMark } from "@/components/crypto-art/securesign-mark";
 import { ControlsBar } from "@/components/layout/controls-bar";
-import { GlassButton } from "@/components/ui/arcade-button";
-import { GlassCard } from "@/components/ui/arcade-card";
-import { GlassInput } from "@/components/ui/arcade-input";
+import { Button } from "@/components/ui/button";
+import { SurfaceCard } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { APPLE_EASE, EXIT_FAST, INSTANT_TRANSITION, useMotionAllowed } from "@/lib/motion/presets";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { setAuthenticatedUser, t, pushToast } = useApp();
+  const { setAuthenticatedUser, t, locale, pushToast } = useApp();
+  const motionAllowed = useMotionAllowed();
+  const isEn = locale === "en";
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -42,7 +45,11 @@ export default function RegisterPage() {
         password,
       });
       setAuthenticatedUser(payload.user);
-      pushToast({ tone: "success", title: t.auth.registerTitle, description: payload.user.full_name });
+      pushToast({
+        tone: "success",
+        title: isEn ? "Account created" : "Akun berhasil dibuat",
+        description: payload.user.full_name,
+      });
       router.push("/dashboard");
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : t.auth.registerFailed);
@@ -52,146 +59,152 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="relative isolate flex min-h-screen flex-col items-center justify-center px-4 py-12">
-      <PixelBackground variant="subtle" />
-
-      <div className="relative z-10 mb-6 flex w-full max-w-4xl items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5">
-          <PixelShieldMark className="h-9 w-9" />
-          <SecureSignBlockWordmark size="brand" as="span" align="left" />
-        </Link>
-        <ControlsBar />
+    <div className="relative flex min-h-screen flex-col overflow-hidden text-[var(--text-primary)]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden"
+      >
+        <div
+          className="absolute h-[380px] w-[540px] rounded-full opacity-20 blur-3xl"
+          style={{
+            background:
+              "radial-gradient(circle at 38% 44%, rgba(61, 93, 255, 0.52), rgba(80, 219, 236, 0.2) 52%, rgba(215, 74, 199, 0.12) 74%, transparent 88%)",
+          }}
+        />
+        <EllipticCurveArt className="relative w-[min(1000px,95vw)] text-[var(--text-primary)] opacity-75" />
       </div>
 
-      <div className="relative z-10 grid w-full max-w-4xl items-center gap-8 lg:grid-cols-12">
-        <div className="hidden flex-col items-center justify-center lg:col-span-5 lg:flex">
-          <div className="glass-surface flex flex-col items-center rounded-3xl p-6 text-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/props/voxel-key.png"
-              alt="SecureSign Cryptographic Key"
-              className="animate-float-gentle h-48 w-48 object-contain drop-shadow-[0_18px_24px_rgba(3,10,24,0.45)]"
-            />
-            <p className="mt-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-              {t.auth.registerSideNote}
-            </p>
-          </div>
+      <header className="liquid-glass-functional sticky top-0 z-20 border-b">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <SecureSignMark className="h-8 w-8" />
+            <span className="text-sm font-semibold tracking-[-0.02em]">SecureSign</span>
+          </Link>
+          <ControlsBar compact layoutPrefix="register" />
         </div>
+      </header>
 
-        <GlassCard elevated accent="purple" className="p-6 sm:p-8 lg:col-span-7">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--glass-border)] pb-4">
-            <div>
-              <VoxelBlockText text={t.auth.registerTitle} as="h1" size="section" tone="cyan" align="left" />
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                {t.auth.registerSubtitle}
+      <main className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10 sm:px-6">
+        <motion.div
+          initial={motionAllowed ? { opacity: 0, y: 10 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={motionAllowed ? { duration: 0.26, ease: APPLE_EASE } : INSTANT_TRANSITION}
+        >
+          <SurfaceCard elevated specular className="p-6 sm:p-8">
+            <div className="space-y-1.5 border-b border-[var(--border-subtle)] pb-5">
+              <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+                {isEn ? "Create account" : "Buat akun baru"}
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)]">
+                {isEn
+                  ? "Register to publish public keys and maintain an auditable signing history."
+                  : "Daftar untuk mendaftarkan public key dan menyimpan riwayat penandatanganan."}
               </p>
             </div>
-            <PixelShieldMark className="h-10 w-10 shrink-0" />
-          </div>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-            {error && (
-              <div
-                role="alert"
-                className="rounded-xl border border-[var(--status-invalid)] bg-[var(--status-invalid-bg)] px-3.5 py-2.5 text-sm text-[var(--status-invalid)]"
-              >
-                {error}
-              </div>
-            )}
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <AnimatePresence>
+                {error && (
+                  <motion.div
+                    key="reg-error"
+                    role="alert"
+                    initial={motionAllowed ? { opacity: 0, y: -4 } : false}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={motionAllowed ? { opacity: 0, y: -4 } : undefined}
+                    transition={motionAllowed ? EXIT_FAST : INSTANT_TRANSITION}
+                    className="rounded-[10px] border border-[var(--status-invalid-border)] bg-[var(--status-invalid-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-invalid)]"
+                  >
+                    {error}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-            <GlassInput
-              id="register-fullname"
-              name="full_name"
-              type="text"
-              label={t.auth.fullName}
-              placeholder={t.auth.fullNamePlaceholder}
-              autoComplete="name"
-              enterKeyHint="next"
-              minLength={2}
-              maxLength={150}
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-            />
+              <Input
+                id="register-fullname"
+                name="full_name"
+                type="text"
+                label={t.auth.fullName}
+                placeholder={t.auth.fullNamePlaceholder}
+                autoComplete="name"
+                enterKeyHint="next"
+                minLength={2}
+                maxLength={150}
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
 
-            <GlassInput
-              id="register-email"
-              name="email"
-              type="email"
-              label={t.auth.email}
-              placeholder={t.auth.emailPlaceholder}
-              autoComplete="username"
-              spellCheck={false}
-              enterKeyHint="next"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+              <Input
+                id="register-email"
+                name="email"
+                type="email"
+                label={t.auth.email}
+                placeholder={t.auth.emailPlaceholder}
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint="next"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="register-password"
-                  className="block font-display-heading text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-                >
-                  {t.auth.password}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--accent-cyan)] hover:underline cursor-pointer"
-                >
-                  {showPassword ? (
-                    <>
-                      <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t.auth.hidePassword}
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t.auth.showPassword}
-                    </>
-                  )}
-                </button>
-              </div>
-              <input
+              <Input
                 id="register-password"
                 name="new-password"
                 type={showPassword ? "text" : "password"}
+                label={t.auth.password}
+                placeholder={t.auth.newPasswordPlaceholder}
+                hint={t.auth.passwordHint}
                 autoComplete="new-password"
                 enterKeyHint="done"
                 minLength={8}
                 required
-                placeholder={t.auth.newPasswordPlaceholder}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                style={{ background: "var(--glass-input-bg)" }}
-                className="w-full rounded-xl border border-[var(--glass-border)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:outline-none"
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
+                    className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                }
               />
-              <p className="text-xs text-[var(--text-muted)]">{t.auth.passwordHint}</p>
+
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                loading={submitting}
+                loadingLabel={isEn ? "Creating account…" : "Membuat akun…"}
+                rightIcon={<ArrowRight className="h-4 w-4" />}
+                className="mt-2 w-full"
+              >
+                {t.common.register}
+              </Button>
+            </form>
+
+            <div className="mt-6 space-y-3 border-t border-[var(--border-subtle)] pt-5 text-xs">
+              <p className="text-[var(--text-secondary)]">
+                {t.auth.alreadyRegistered}{" "}
+                <Link href="/login" className="font-semibold text-[var(--accent-text)] hover:underline">
+                  {t.auth.signInLink}
+                </Link>
+              </p>
+              <p className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{t.auth.registerSideNote}</span>
+              </p>
             </div>
-
-            <GlassButton
-              type="submit"
-              variant="cyan"
-              size="lg"
-              pixelText
-              loading={submitting}
-              rightIcon={<ArrowRight className="h-4 w-4" />}
-              className="w-full"
-            >
-              {t.auth.registerButton}
-            </GlassButton>
-          </form>
-
-          <div className="mt-6 border-t border-[var(--glass-border)] pt-4 text-xs text-[var(--text-secondary)]">
-            {t.auth.alreadyRegistered}{" "}
-            <Link href="/login" className="font-semibold text-[var(--accent-lime)] hover:underline">
-              {t.auth.signInLink}
-            </Link>
-          </div>
-        </GlassCard>
-      </div>
+          </SurfaceCard>
+        </motion.div>
+      </main>
     </div>
   );
 }

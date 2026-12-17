@@ -6,19 +6,17 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { CheckCircle2, Info, ShieldAlert, X } from "lucide-react";
 import type { User } from "@/types/api";
 import type { LocalVaultEntry } from "@/types/crypto";
 import type { DetachedSignatureFile } from "@/types/signature";
 import { fetchCurrentUser, logoutAccount } from "@/lib/api/auth";
+import { clearApiGetCache } from "@/lib/api/client";
 import { DEFAULT_LOCALE, getDictionary, type Dictionary, type Locale } from "@/i18n";
-import {
-  arcadeSound,
-  DEFAULT_SOUND_SETTINGS,
-  type ArcadeSoundEffect,
-  type SoundSettings,
-} from "@/lib/audio/arcade-sound";
 
 export type ThemePreference = "dark" | "light" | "system";
 export type ResolvedTheme = "dark" | "light";
@@ -58,20 +56,13 @@ interface AppContextValue {
   setLocale: (loc: Locale) => void;
   toggleLocale: () => void;
   t: Dictionary;
-  // Arcade Sound
-  soundSettings: SoundSettings;
-  updateSoundSettings: (patch: Partial<SoundSettings>) => void;
-  toggleSound: () => void;
-  playSound: (effect: ArcadeSoundEffect) => void;
-  // Toasts
-  toasts: ToastMessage[];
+  // Toasts (actions only — toast list stays local to AppProvider to prevent app-wide re-renders)
   pushToast: (toast: Omit<ToastMessage, "id">) => void;
   dismissToast: (id: string) => void;
 }
 
 const THEME_STORAGE_KEY = "securesign_theme";
 const LOCALE_STORAGE_KEY = "securesign_lang";
-const SOUND_STORAGE_KEY = "securesign_sound";
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
@@ -100,51 +91,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [inspectedSignature, setInspectedSignature] = useState<DetachedSignatureFile | null>(null);
   const [reducedMotionOverride, setReducedMotionOverride] = useState(false);
 
-  const [themePreference, setThemePrefState] = useState<ThemePreference>("light");
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("light");
+  const [themePreference, setThemePrefState] = useState<ThemePreference>("system");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
   const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
-  const [soundSettings, setSoundSettingsState] = useState<SoundSettings>(DEFAULT_SOUND_SETTINGS);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     try {
       const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-      if (savedTheme === "light" || savedTheme === "dark") {
-        setThemePrefState(savedTheme);
-        setResolvedTheme(savedTheme);
-        applyThemeToDocument(savedTheme, savedTheme);
-      } else {
-        setThemePrefState("light");
-        setResolvedTheme("light");
-        applyThemeToDocument("light", "light");
-      }
+      const pref: ThemePreference =
+        savedTheme === "light" || savedTheme === "dark" ? savedTheme : "system";
+      const resolved = resolveThemeFromPreference(pref);
+      setThemePrefState(pref);
+      setResolvedTheme(resolved);
+      applyThemeToDocument(pref, resolved);
 
       const savedLocale = localStorage.getItem(LOCALE_STORAGE_KEY);
       if (savedLocale === "id" || savedLocale === "en") {
         setLocaleState(savedLocale);
         document.documentElement.lang = savedLocale;
       }
-
-      const savedSound = localStorage.getItem(SOUND_STORAGE_KEY);
-      if (savedSound) {
-        const parsed = JSON.parse(savedSound) as Partial<SoundSettings>;
-        const merged: SoundSettings = {
-          enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : true,
-          masterVolume: typeof parsed.masterVolume === "number" ? parsed.masterVolume : 0.65,
-          uiVolume: typeof parsed.uiVolume === "number" ? parsed.uiVolume : 0.7,
-          operationVolume:
-            typeof parsed.operationVolume === "number" ? parsed.operationVolume : 0.8,
-          // Ambient audio stays OFF on fresh load to respect browser autoplay rules
-          ambientEnabled: false,
-          ambientVolume: typeof parsed.ambientVolume === "number" ? parsed.ambientVolume : 0.25,
-        };
-        setSoundSettingsState(merged);
-        arcadeSound.updateSettings(merged);
-      }
     } catch {
       // ignore storage errors
     }
   }, []);
+
+  // Follow OS prefers-color-scheme live when preference is "system"
+  useEffect(() => {
+    if (themePreference !== "system" || typeof window === "undefined" || !window.matchMedia) {
+      return;
+    }
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      const nextResolved: ResolvedTheme = mq.matches ? "dark" : "light";
+      setResolvedTheme(nextResolved);
+      applyThemeToDocument("system", nextResolved);
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [themePreference]);
 
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
@@ -165,62 +161,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
-  const updateSoundSettings = useCallback((patch: Partial<SoundSettings>) => {
-    setSoundSettingsState((prev) => {
-      const next: SoundSettings = { ...prev, ...patch };
-      arcadeSound.updateSettings(next);
-      if (next.enabled && next.ambientEnabled) {
-        arcadeSound.startAmbientFromUserGesture();
-      } else {
-        arcadeSound.stopAmbient();
-      }
-      try {
-        localStorage.setItem(
-          SOUND_STORAGE_KEY,
-          JSON.stringify({ ...next, ambientEnabled: false })
-        );
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, []);
-
-  const toggleSound = useCallback(() => {
-    setSoundSettingsState((prev) => {
-      const next: SoundSettings = {
-        ...prev,
-        enabled: !prev.enabled,
-        ambientEnabled: !prev.enabled ? prev.ambientEnabled : false,
-      };
-      arcadeSound.updateSettings(next);
-      if (next.enabled) {
-        arcadeSound.play("click");
-      } else {
-        arcadeSound.stopAmbient();
-      }
-      try {
-        localStorage.setItem(
-          SOUND_STORAGE_KEY,
-          JSON.stringify({ ...next, ambientEnabled: false })
-        );
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, []);
-
-  const playSound = useCallback((effect: ArcadeSoundEffect) => {
-    arcadeSound.play(effect);
-  }, []);
-
   const setThemePreference = useCallback((pref: ThemePreference) => {
     const resolved = resolveThemeFromPreference(pref);
     setThemePrefState(pref);
     setResolvedTheme(resolved);
     applyThemeToDocument(pref, resolved);
-    arcadeSound.play("themeChange");
     try {
       if (pref === "system") {
         localStorage.removeItem(THEME_STORAGE_KEY);
@@ -239,7 +184,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setLocale = useCallback((loc: Locale) => {
     setLocaleState(loc);
-    arcadeSound.play("langChange");
     if (typeof document !== "undefined") {
       document.documentElement.lang = loc;
     }
@@ -255,18 +199,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [locale, setLocale]);
 
   const dismissToast = useCallback((id: string) => {
+    const existing = toastTimersRef.current.get(id);
+    if (existing) {
+      clearTimeout(existing);
+      toastTimersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const pushToast = useCallback((toast: Omit<ToastMessage, "id">) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    if (toast.tone === "info") {
-      arcadeSound.play("notify");
-    }
     setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(id);
       setToasts((prev) => prev.filter((item) => item.id !== id));
     }, 4500);
+    toastTimersRef.current.set(id, timer);
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -294,12 +242,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [reducedMotionOverride]);
 
   const setAuthenticatedUser = useCallback((u: User | null) => {
+    clearApiGetCache();
     setUser(u);
     setAuthLoading(false);
   }, []);
 
   const logout = useCallback(async () => {
     await logoutAccount();
+    clearApiGetCache();
     setUser(null);
     setCurrentSessionId(null);
     setLocalVaultKeys([]);
@@ -318,77 +268,112 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const t = useMemo(() => getDictionary(locale), [locale]);
 
+  const contextValue = useMemo<AppContextValue>(
+    () => ({
+      user,
+      currentSessionId,
+      authLoading,
+      refreshUser,
+      setAuthenticatedUser,
+      logout,
+      localVaultKeys,
+      addLocalVaultKey,
+      removeLocalVaultKey,
+      inspectedSignature,
+      setInspectedSignature,
+      reducedMotionOverride,
+      setReducedMotionOverride,
+      themePreference,
+      resolvedTheme,
+      setThemePreference,
+      toggleTheme,
+      locale,
+      setLocale,
+      toggleLocale,
+      t,
+      pushToast,
+      dismissToast,
+    }),
+    [
+      user,
+      currentSessionId,
+      authLoading,
+      refreshUser,
+      setAuthenticatedUser,
+      logout,
+      localVaultKeys,
+      addLocalVaultKey,
+      removeLocalVaultKey,
+      inspectedSignature,
+      reducedMotionOverride,
+      themePreference,
+      resolvedTheme,
+      setThemePreference,
+      toggleTheme,
+      locale,
+      setLocale,
+      toggleLocale,
+      t,
+      pushToast,
+      dismissToast,
+    ]
+  );
+
   return (
-    <AppContext.Provider
-      value={{
-        user,
-        currentSessionId,
-        authLoading,
-        refreshUser,
-        setAuthenticatedUser,
-        logout,
-        localVaultKeys,
-        addLocalVaultKey,
-        removeLocalVaultKey,
-        inspectedSignature,
-        setInspectedSignature,
-        reducedMotionOverride,
-        setReducedMotionOverride,
-        themePreference,
-        resolvedTheme,
-        setThemePreference,
-        toggleTheme,
-        locale,
-        setLocale,
-        toggleLocale,
-        t,
-        soundSettings,
-        updateSoundSettings,
-        toggleSound,
-        playSound,
-        toasts,
-        pushToast,
-        dismissToast,
-      }}
-    >
-      {children}
-      <div
-        aria-live="polite"
-        className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[min(92vw,24rem)] flex-col gap-2"
-      >
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            role="status"
-            className="glass-surface-elevated pointer-events-auto flex items-start justify-between gap-3 rounded-xl px-4 py-3 text-xs"
-            style={{
-              borderColor:
-                toast.tone === "success"
-                  ? "var(--status-valid)"
-                  : toast.tone === "error"
-                    ? "var(--status-invalid)"
-                    : "var(--accent-cyan)",
-            }}
-          >
-            <div>
-              <p className="font-display-heading text-sm font-bold text-[var(--text-primary)]">
-                {toast.title}
-              </p>
-              {toast.description && (
-                <p className="mt-0.5 text-[var(--text-secondary)]">{toast.description}</p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => dismissToast(toast.id)}
-              className="font-mono text-[10px] uppercase text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              ×
-            </button>
-          </div>
-        ))}
-      </div>
-    </AppContext.Provider>
+    <MotionConfig reducedMotion={reducedMotionOverride ? "always" : "user"}>
+      <AppContext.Provider value={contextValue}>
+        {children}
+
+        {/* Layer 3 Floating Liquid Glass Toast Stack with AnimatePresence Exit Animation */}
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[min(92vw,23rem)] flex-col gap-2"
+        >
+          <AnimatePresence mode="popLayout">
+            {toasts.map((toast) => (
+              <motion.div
+                key={toast.id}
+                layout="position"
+                initial={reducedMotionOverride ? false : { opacity: 0, y: 12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={reducedMotionOverride ? undefined : { opacity: 0, x: 16, scale: 0.96 }}
+                transition={{ duration: 0.16, ease: [0.32, 0.72, 0, 1] }}
+                role="status"
+                className="liquid-glass-floating pointer-events-auto flex items-start gap-3 rounded-[14px] px-4 py-3 text-xs"
+              >
+                <span className="mt-0.5 shrink-0">
+                  {toast.tone === "success" ? (
+                    <CheckCircle2 className="h-4 w-4 text-[var(--status-valid)]" aria-hidden="true" />
+                  ) : toast.tone === "error" ? (
+                    <ShieldAlert className="h-4 w-4 text-[var(--status-invalid)]" aria-hidden="true" />
+                  ) : (
+                    <Info className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold text-[var(--text-primary)]">
+                    {toast.title}
+                  </p>
+                  {toast.description && (
+                    <p className="mt-0.5 leading-relaxed text-[var(--text-secondary)]">
+                      {toast.description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => dismissToast(toast.id)}
+                  aria-label="Dismiss notification"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        </div>
+      </AppContext.Provider>
+    </MotionConfig>
   );
 }
 

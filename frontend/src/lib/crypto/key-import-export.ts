@@ -1,5 +1,5 @@
 import type { EncryptedSskeyFile, PrivateECJwk, PublicECJwk } from "@/types/crypto";
-import { getWebCrypto } from "./encoding";
+import { base64ToBytes, bytesToBase64, getWebCrypto, toArrayBuffer } from "./encoding";
 
 export function extractPublicJwk(jwk: PublicECJwk | PrivateECJwk): PublicECJwk {
   if (jwk.kty !== "EC" || jwk.crv !== "P-256" || !jwk.x || !jwk.y) {
@@ -79,6 +79,49 @@ export function parsePublicJwkJson(rawJson: string): PublicECJwk {
     x: obj.x.trim(),
     y: obj.y.trim(),
   };
+}
+
+/**
+ * Exports an ECDSA P-256 Public JWK to standard SubjectPublicKeyInfo (SPKI) PEM format.
+ */
+export async function exportPublicJwkToPem(jwk: PublicECJwk): Promise<string> {
+  const key = await importPublicJwk(jwk);
+  const spki = await getWebCrypto().subtle.exportKey("spki", key);
+  const b64 = bytesToBase64(new Uint8Array(spki));
+  const lines = b64.match(/.{1,64}/g)?.join("\n") ?? b64;
+  return `-----BEGIN PUBLIC KEY-----\n${lines}\n-----END PUBLIC KEY-----\n`;
+}
+
+/**
+ * Parses a pasted or uploaded Public Key in EITHER JWK JSON or SPKI PEM format.
+ */
+export async function parsePublicKeyInput(rawInput: string): Promise<PublicECJwk> {
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    throw new Error("Public key input is empty.");
+  }
+
+  if (trimmed.includes("-----BEGIN PUBLIC KEY-----")) {
+    const body = trimmed
+      .replace(/-----BEGIN PUBLIC KEY-----/g, "")
+      .replace(/-----END PUBLIC KEY-----/g, "")
+      .replace(/\s+/g, "");
+    if (!body) {
+      throw new Error("Empty PEM public key block.");
+    }
+    const derBytes = base64ToBytes(body);
+    const cryptoKey = await getWebCrypto().subtle.importKey(
+      "spki",
+      toArrayBuffer(derBytes),
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["verify"]
+    );
+    const exported = (await getWebCrypto().subtle.exportKey("jwk", cryptoKey)) as PublicECJwk;
+    return extractPublicJwk(exported);
+  }
+
+  return parsePublicJwkJson(trimmed);
 }
 
 export function parseEncryptedSskeyJson(rawJson: string): EncryptedSskeyFile {

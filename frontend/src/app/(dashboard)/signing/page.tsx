@@ -3,8 +3,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import {
-  CheckCircle2,
   Cpu,
   Download,
   Eye,
@@ -12,6 +12,7 @@ import {
   FileSignature,
   KeyRound,
   Lock,
+  Upload,
 } from "lucide-react";
 import type { PublicKeyRecord } from "@/types/api";
 import type { DocumentHashResult, EncryptedSskeyFile } from "@/types/crypto";
@@ -23,19 +24,29 @@ import { computePublicKeyFingerprint, formatFingerprintShort } from "@/lib/crypt
 import { signDocumentBytes } from "@/lib/crypto/signing";
 import { listPublicKeys } from "@/lib/api/keys";
 import { saveSignatureMetadata } from "@/lib/api/signatures";
-import { downloadJsonFile, formatBytes } from "@/lib/utils/format";
+import { downloadJsonFile } from "@/lib/utils/format";
 import { useApp } from "@/components/providers/app-provider";
-import { MissionProgress } from "@/components/signing/mission-progress";
+import { HashBlocks } from "@/components/crypto-art/hash-blocks";
+import { VerificationSeal } from "@/components/motion/verification-seal";
 import { DocumentDropzone } from "@/components/signing/document-dropzone";
-import { CryptoValueCard } from "@/components/inspector/crypto-value-card";
-import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
-import { GlassButton } from "@/components/ui/arcade-button";
-import { GlassPanel } from "@/components/ui/arcade-card";
-import { PixelBadge } from "@/components/ui/pixel-badge";
+import { MetaBadge, StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SectionPanel, SurfaceCard } from "@/components/ui/card";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Input } from "@/components/ui/input";
+import { APPLE_EASE, EXIT_FAST, INSTANT_TRANSITION, useMotionAllowed } from "@/lib/motion/presets";
 
+/**
+ * Signing Studio (/signing)
+ * 2-Pane Apple Pro Workspace:
+ * - Left (~58%): Tactile Document Canvas with Native Lightweight Preview & Signed Integrity Ribbon
+ * - Right (~42%): Cryptographic Inspector (Key Selection, AES-GCM Passphrase, Live SHA-256, Morph Sign Action)
+ */
 export default function SigningPage() {
   const router = useRouter();
-  const { user, localVaultKeys, setInspectedSignature, t, pushToast, playSound } = useApp();
+  const { user, localVaultKeys, setInspectedSignature, locale, t, pushToast } = useApp();
+  const isEn = locale === "en";
+  const motionAllowed = useMotionAllowed();
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileBytes, setFileBytes] = useState<Uint8Array | null>(null);
@@ -93,18 +104,6 @@ export default function SigningPage() {
     localVaultKeys.find((k) => k.fingerprint === selectedVaultFingerprint)?.sskey ??
     null;
 
-  const currentStep = signedOutput
-    ? 4
-    : signing
-      ? 3
-      : activeSskey && keyPassword.length > 0
-        ? 3
-        : activeSskey
-          ? 2
-          : selectedFile
-            ? 1
-            : 0;
-
   const handleSignDocument = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
@@ -119,7 +118,11 @@ export default function SigningPage() {
       return;
     }
     if (!keyPassword) {
-      setError(t.signing.errStep3);
+      setError(
+        isEn
+          ? "Enter your .sskey decryption passphrase to authorize signing."
+          : "Masukkan sandi dekripsi .sskey untuk mengotorisasi penandatanganan."
+      );
       return;
     }
 
@@ -170,7 +173,6 @@ export default function SigningPage() {
         setBackendSaveNote(t.signing.localGuestNote);
       }
 
-      playSound("sign");
       pushToast({
         tone: "success",
         title: t.signing.signatureReady,
@@ -178,7 +180,6 @@ export default function SigningPage() {
       });
       setKeyPassword("");
     } catch (err) {
-      playSound("error");
       setError(err instanceof Error ? err.message : "Signing operation failed.");
     } finally {
       setSigning(false);
@@ -190,289 +191,309 @@ export default function SigningPage() {
     if (!signedOutput) return;
     const baseName = signedOutput.signatureFile.document.file_name.replace(/\.[^/.]+$/, "");
     downloadJsonFile(`${baseName}.sig.json`, signedOutput.signatureFile);
-    playSound("download");
   };
 
   return (
-    <div className="space-y-6 pt-3">
-      {/* Compact Overflowing Crystal Header: Giant 3D Document Seal (160px) + Oversized Hash Slime (208px) */}
-      <div className="group relative mt-2 overflow-visible rounded-3xl p-5 sm:p-6">
-        <div
-          aria-hidden="true"
-          className="glass-crystal-shell bg-gradient-to-r from-[#C9F34A]/18 via-transparent to-[#45DDF5]/14"
-        />
-        <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/props/voxel-document-seal.png"
-              alt="3D Voxel Digital Document and Signature Seal"
-              className="animate-float-gentle -my-8 -ml-2 hidden h-36 w-36 shrink-0 object-contain drop-shadow-[0_18px_24px_rgba(3,10,24,0.48)] sm:block lg:h-40 lg:w-40"
-            />
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <VoxelBlockText text={t.signing.title} as="h1" size="page" tone="lime" align="left" maxCharsPerLine={14} />
-                <PixelBadge tone="cyan">{t.common.zeroUpload}</PixelBadge>
-              </div>
-              <p className="mt-1.5 max-w-lg text-sm text-[var(--text-secondary)]">
-                {t.signing.subtitle}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <PixelBadge tone="lime">SHA-256</PixelBadge>
-            <PixelBadge tone="cyan">ECDSA P-256</PixelBadge>
-            <PixelBadge tone="gold">IEEE-P1363</PixelBadge>
-          </div>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]">
+            {isEn ? "Signing Studio" : "Studio Penandatanganan"}
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {isEn
+              ? "Compute raw SHA-256 bytes and generate a detached ECDSA P-256 signature locally in your browser."
+              : "Hitung SHA-256 byte mentah dan buat tanda tangan digital ECDSA P-256 secara lokal di browser."}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <MetaBadge tone="neutral" mono>
+            ECDSA P-256 · SHA-256
+          </MetaBadge>
+          <Link href="/keys">
+            <Button variant="secondary" size="sm" leftIcon={<KeyRound className="h-3.5 w-3.5" />}>
+              {t.nav.keys}
+            </Button>
+          </Link>
         </div>
       </div>
 
-      <MissionProgress steps={t.signing.steps} currentStep={currentStep} />
+      {/* Inline Error Alert */}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            key="signing-error"
+            role="alert"
+            initial={motionAllowed ? { opacity: 0, y: -4 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            exit={motionAllowed ? { opacity: 0, y: -4 } : undefined}
+            transition={motionAllowed ? EXIT_FAST : INSTANT_TRANSITION}
+            className="rounded-[12px] border border-[var(--status-invalid-border)] bg-[var(--status-invalid-bg)] px-4 py-3 text-sm font-medium text-[var(--status-invalid)]"
+          >
+            {error}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl border border-[var(--status-invalid)] bg-[var(--status-invalid-bg)] px-4 py-3 text-sm text-[var(--status-invalid)]"
-        >
-          {error}
+      {/* 2-Pane Apple Pro Workspace */}
+      <form onSubmit={handleSignDocument} className="grid items-start gap-6 lg:grid-cols-12">
+        {/* LEFT PANE (~58%): Tactile Document Canvas + Signed Integrity Ribbon */}
+        <div className="space-y-5 lg:col-span-7">
+          <SectionPanel
+            specular
+            title={isEn ? "Document Canvas" : "Kanvas Dokumen"}
+            description={
+              isEn
+                ? "Select any supported file. SecureSign hashes unmodified raw file bytes locally."
+                : "Pilih dokumen yang didukung. SecureSign memproses byte mentah file tanpa mengubah isinya."
+            }
+          >
+            <DocumentDropzone
+              label={isEn ? "Document to Sign" : "Dokumen yang Akan Ditandatangani"}
+              selectedFile={selectedFile}
+              onFileSelected={(file) => void handleFileSelected(file)}
+              enablePreview
+            />
+
+            {/* Live SHA-256 Digest Block (appears smoothly once file is hashed) */}
+            <AnimatePresence>
+              {docHash && (
+                <motion.div
+                  key="live-sha256"
+                  initial={motionAllowed ? { opacity: 0, y: 6 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={motionAllowed ? { opacity: 0, y: -4 } : undefined}
+                  transition={motionAllowed ? { duration: 0.22, ease: APPLE_EASE } : INSTANT_TRANSITION}
+                  className="surface-recessed mt-4 rounded-[12px] p-4"
+                >
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-[var(--text-primary)]">
+                        Live SHA-256 Digest
+                      </span>
+                      <MetaBadge tone="valid" mono>
+                        256-bit
+                      </MetaBadge>
+                    </div>
+                    <CopyButton
+                      value={docHash.hex}
+                      label={isEn ? "Copy SHA-256" : "Salin SHA-256"}
+                      copiedLabel={isEn ? "Copied" : "Disalin"}
+                    />
+                  </div>
+                  <HashBlocks value={docHash.hex} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </SectionPanel>
+
+          {/* Signed Integrity Ribbon — Appears ONLY after actual Web Crypto signing succeeds */}
+          <AnimatePresence>
+            {signedOutput && (
+              <motion.div
+                key="signed-output"
+                initial={motionAllowed ? { opacity: 0, y: 10, scale: 0.99 } : false}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={motionAllowed ? { opacity: 0, y: -6 } : undefined}
+                transition={motionAllowed ? { duration: 0.28, ease: APPLE_EASE } : INSTANT_TRANSITION}
+              >
+                <SurfaceCard
+                  elevated
+                  specular
+                  className="border-[var(--status-valid-border)] p-5"
+                >
+                  <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
+                    <VerificationSeal
+                      state="VALID"
+                      size="sm"
+                      label={isEn ? "SIGNED" : "TERSEGEL"}
+                    />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                          {t.signing.signatureReady}
+                        </h2>
+                        <StatusBadge status="VALID" label="IEEE-P1363 · 64B" />
+                      </div>
+                      <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                        {backendSaveNote}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          leftIcon={<Download className="h-3.5 w-3.5" />}
+                          onClick={handleDownloadSignature}
+                        >
+                          {isEn ? "Download .sig.json" : "Unduh .sig.json"}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          leftIcon={<Cpu className="h-3.5 w-3.5" />}
+                          onClick={() => router.push("/inspector")}
+                        >
+                          {isEn ? "Open in Inspector" : "Buka di Inspector"}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </SurfaceCard>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      )}
 
-      <form onSubmit={handleSignDocument} className="space-y-6">
-        {/* STEP 01 */}
-        <GlassPanel id="select-document" title={t.signing.step1Title} subtitle={t.signing.step1Sub} accent="blue" className="scroll-mt-24">
-          <DocumentDropzone
-            label={t.signing.docLabel}
-            selectedFile={selectedFile}
-            onFileSelected={handleFileSelected}
-          />
-          {docHash && selectedFile && (
-            <div className="mt-4">
-              <CryptoValueCard
-                label={t.signing.computedHash}
-                sublabel={`${formatBytes(docHash.byteLength)} ${t.signing.rawBytes}`}
-                value={docHash.hex}
-                accentClass="text-[var(--accent-lime)]"
-              />
-            </div>
-          )}
-        </GlassPanel>
+        {/* RIGHT PANE (~42%): Cryptographic Inspector & Authorization */}
+        <div className="lg:col-span-5">
+          <SectionPanel
+            specular
+            title={isEn ? "Cryptographic Authorization" : "Otorisasi Kriptografi"}
+            description={
+              isEn
+                ? "Select an encrypted signing key and unlock it locally to sign."
+                : "Pilih kunci penandatanganan terenkripsi dan buka secara lokal."
+            }
+          >
+            <div className="space-y-5">
+              {/* Step 1: Signing Key Source */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="signing-key-select"
+                    className="text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    {isEn ? "Signing Key (Local RAM Vault)" : "Kunci Penandatanganan (RAM)"}
+                  </label>
+                  <Link
+                    href="/keys?action=generate"
+                    className="text-xs font-medium text-[var(--accent-text)] hover:underline"
+                  >
+                    {isEn ? "+ New Key" : "+ Buat Kunci"}
+                  </Link>
+                </div>
 
-        {/* STEP 02 */}
-        <GlassPanel
-          id="select-key"
-          title={t.signing.step2Title}
-          subtitle={t.signing.step2Sub}
-          accent="gold"
-          className="scroll-mt-24"
-          headerRight={
-            <Link href="/keys" className="font-mono text-xs text-[var(--accent-gold)] hover:underline">
-              {t.signing.openVault}
-            </Link>
-          }
-        >
-          <div className="space-y-4">
-            {localVaultKeys.length > 0 && (
-              <div className="space-y-2">
-                <span className="block font-display-heading text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                  {t.signing.vaultKeysLabel}
-                </span>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {localVaultKeys.map((entry) => {
-                    const isSelected = !uploadedSskey && selectedVaultFingerprint === entry.fingerprint;
-                    return (
-                      <button
-                        key={entry.fingerprint}
-                        type="button"
-                        onClick={() => {
-                          setUploadedSskey(null);
-                          setUploadedSskeyName("");
-                          setSelectedVaultFingerprint(entry.fingerprint);
-                        }}
-                        className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer ${
-                          isSelected
-                            ? "glass-surface-elevated border-[#FFD15A]"
-                            : "glass-surface-subtle hover:border-[var(--accent-cyan)]"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-display-heading text-sm font-bold text-[var(--text-primary)]">
-                            {entry.keyName}
-                          </span>
-                          <PixelBadge tone={isSelected ? "gold" : "neutral"}>
-                            {isSelected ? t.signing.selectedTag : "ECDSA P-256"}
-                          </PixelBadge>
-                        </div>
-                        <code className="mt-1.5 block font-mono text-[11px] text-[var(--accent-cyan)]">
-                          {formatFingerprintShort(entry.fingerprint)}
-                        </code>
-                      </button>
-                    );
-                  })}
+                {localVaultKeys.length > 0 ? (
+                  <select
+                    id="signing-key-select"
+                    value={uploadedSskey ? "" : selectedVaultFingerprint}
+                    onChange={(e) => {
+                      setUploadedSskey(null);
+                      setUploadedSskeyName("");
+                      setSelectedVaultFingerprint(e.target.value);
+                    }}
+                    className="min-h-11 sm:min-h-10 w-full rounded-[10px] border border-[var(--border-default)] bg-[var(--glass-input-bg)] px-3 text-sm text-[var(--text-primary)]"
+                  >
+                    {localVaultKeys.map((entry) => (
+                      <option key={entry.fingerprint} value={entry.fingerprint}>
+                        {entry.keyName} ({formatFingerprintShort(entry.fingerprint)})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="surface-recessed rounded-[10px] px-3.5 py-3 text-xs text-[var(--text-muted)]">
+                    {isEn
+                      ? "No keys loaded in browser RAM yet. Upload a .sskey file below or generate one in Key Vault."
+                      : "Belum ada kunci di memori RAM. Unggah file .sskey di bawah atau buat baru di Brankas Kunci."}
+                  </div>
+                )}
+
+                {/* Upload Standalone .sskey Fallback */}
+                <div className="pt-1">
+                  <label className="inline-flex min-h-9 items-center gap-2 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {uploadedSskeyName
+                        ? uploadedSskeyName
+                        : isEn
+                          ? "Or load .sskey file from disk"
+                          : "Atau muat file .sskey dari perangkat"}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".sskey,.json"
+                      className="sr-only"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        try {
+                          const parsed = parseEncryptedSskeyJson(await file.text());
+                          setUploadedSskey(parsed);
+                          setUploadedSskeyName(file.name);
+                          setError(null);
+                        } catch (err) {
+                          setError(
+                            err instanceof Error ? err.message : "Invalid .sskey file format."
+                          );
+                        }
+                      }}
+                    />
+                  </label>
                 </div>
               </div>
-            )}
 
-            <div className="glass-surface-subtle rounded-xl border-dashed p-4">
-              <label
-                htmlFor="signing-sskey-upload"
-                className="flex items-center gap-2 font-display-heading text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-              >
-                <KeyRound className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
-                {t.signing.uploadSskeyLabel}
-              </label>
-              <input
-                id="signing-sskey-upload"
-                type="file"
-                accept=".sskey,.json"
-                onChange={async (e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  setError(null);
-                  try {
-                    const parsed = parseEncryptedSskeyJson(await file.text());
-                    setUploadedSskey(parsed);
-                    setUploadedSskeyName(file.name);
-                  } catch (err) {
-                    setUploadedSskey(null);
-                    setError(err instanceof Error ? err.message : "Invalid .sskey file.");
-                  }
-                }}
-                className="mt-2.5 w-full text-xs text-[var(--text-secondary)] file:mr-3 file:rounded-lg file:border-0 file:bg-[#FFD15A] file:px-3 file:py-1.5 file:font-semibold file:text-[#070B18]"
-              />
-              {uploadedSskeyName && (
-                <p className="mt-2 font-mono text-xs text-[var(--status-valid)]">
-                  {t.signing.loadedSskeyPrefix} {uploadedSskeyName}
-                </p>
-              )}
-            </div>
-          </div>
-        </GlassPanel>
-
-        {/* STEP 03 & 04 */}
-        <GlassPanel id="sign-action" title={t.signing.step3Title} subtitle={t.signing.step3Sub} accent="purple" className="scroll-mt-24">
-          <div className="grid gap-4 sm:grid-cols-12 sm:items-end">
-            <div className="space-y-1.5 sm:col-span-8">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="signing-key-password"
-                  className="flex items-center gap-1.5 font-display-heading text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-                >
-                  <Lock className="h-3.5 w-3.5 text-[var(--accent-violet)]" aria-hidden="true" />
-                  {t.signing.passLabel}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--accent-cyan)] hover:underline cursor-pointer"
-                >
-                  {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  {showPassword ? t.auth.hidePassword : t.auth.showPassword}
-                </button>
-              </div>
-              <input
-                id="signing-key-password"
+              {/* Step 2: Decryption Passphrase */}
+              <Input
+                id="signing-passphrase"
                 type={showPassword ? "text" : "password"}
-                placeholder={t.signing.passPlaceholder}
+                label={isEn ? "Private Key Passphrase (AES-256-GCM)" : "Sandi Dekripsi Private Key"}
+                placeholder="••••••••••••"
+                hint={
+                  isEn
+                    ? "Used transiently in browser memory to decrypt private JWK and cleared immediately after signing."
+                    : "Digunakan sesaat di memori browser untuk dekripsi private JWK dan langsung dibersihkan."
+                }
+                autoComplete="off"
                 value={keyPassword}
                 onChange={(e) => setKeyPassword(e.target.value)}
-                style={{ background: "var(--glass-input-bg)" }}
-                className="w-full rounded-xl border border-[var(--glass-border)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:outline-none"
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
+                    className="flex h-9 w-9 items-center justify-center rounded-[8px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
+                  </button>
+                }
               />
-            </div>
 
-            <div className="sm:col-span-4">
-              <GlassButton
-                type="submit"
-                variant="lime"
-                size="lg"
-                pixelText
-                loading={signing}
-                disabled={!selectedFile || !activeSskey || !keyPassword}
-                leftIcon={<FileSignature className="h-4 w-4" />}
-                className="w-full"
-              >
-                {t.signing.signButton}
-              </GlassButton>
-            </div>
-          </div>
+              {/* Step 3: Morph Sign Action Button */}
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  loading={signing}
+                  loadingLabel={signingStage ?? (isEn ? "Signing…" : "Menandatangani…")}
+                  success={Boolean(signedOutput && !signing)}
+                  successLabel={isEn ? "Document Signed" : "Dokumen Ditandatangani"}
+                  disabled={!selectedFile || !activeSskey || !keyPassword}
+                  leftIcon={<FileSignature className="h-4 w-4" />}
+                  className="w-full"
+                >
+                  {isEn ? "Sign Document Locally" : "Tandatangani Dokumen Lokal"}
+                </Button>
 
-          {signingStage && (
-            <div
-              role="status"
-              className="mt-4 rounded-xl border border-[var(--accent-cyan)]/60 bg-[var(--accent-cyan)]/10 px-3.5 py-2.5 font-mono text-xs text-[var(--accent-cyan)]"
-            >
-              ▶ {signingStage}
+                <p className="flex items-center justify-center gap-1.5 text-xs text-[var(--text-muted)]">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--status-valid)]" aria-hidden="true" />
+                  <span>
+                    {isEn
+                      ? "Private key & document never leave this device"
+                      : "Private key & dokumen tidak pernah keluar dari perangkat"}
+                  </span>
+                </p>
+              </div>
             </div>
-          )}
-        </GlassPanel>
+          </SectionPanel>
+        </div>
       </form>
-
-      {/* STEP 05 + Pixel Frog Courier */}
-      <div id="signature-output" className="scroll-mt-24">
-      {signedOutput && (
-        <GlassPanel
-          title={t.signing.step5Title}
-          subtitle={t.signing.step5Sub}
-          accent="lime"
-          headerRight={
-            <div className="flex flex-wrap gap-2">
-              <GlassButton
-                variant="lime"
-                size="sm"
-                pixelText
-                leftIcon={<Download className="h-4 w-4" />}
-                onClick={handleDownloadSignature}
-              >
-                {t.signing.downloadButton}
-              </GlassButton>
-              <GlassButton
-                variant="cyan"
-                size="sm"
-                pixelText
-                leftIcon={<Cpu className="h-4 w-4" />}
-                onClick={() => router.push("/inspector")}
-              >
-                {t.signing.inspectButton}
-              </GlassButton>
-            </div>
-          }
-        >
-          <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-[var(--status-valid)]/70 bg-[var(--status-valid-bg)] px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--status-valid)]" aria-hidden="true" />
-            <span>
-              <strong>{t.signing.signatureReady}</strong> {signedOutput.signatureFile.document.file_name} ·{" "}
-              {backendSaveNote}
-            </span>
-          </div>
-
-          <div className="grid gap-3 md:grid-cols-2">
-            <CryptoValueCard
-              label="Document SHA-256 (Hex)"
-              value={signedOutput.hash.hex}
-              accentClass="text-[var(--status-valid)]"
-            />
-            <CryptoValueCard
-              label="Public Key Fingerprint (RFC 7638)"
-              value={signedOutput.signatureFile.signer.public_key_fingerprint}
-              accentClass="text-[var(--accent-gold)]"
-            />
-            <CryptoValueCard
-              label="Signature Component r (Base64)"
-              sublabel="32 bytes"
-              value={signedOutput.components.rBase64}
-              accentClass="text-[var(--accent-cyan)]"
-            />
-            <CryptoValueCard
-              label="Signature Component s (Base64)"
-              sublabel="32 bytes"
-              value={signedOutput.components.sBase64}
-              accentClass="text-[var(--accent-violet)]"
-            />
-          </div>
-        </GlassPanel>
-      )}
-      </div>
     </div>
   );
 }

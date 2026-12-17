@@ -111,6 +111,11 @@ var forbiddenPayloadKeys = map[string]bool{
 // .sskey passwords, and original document bytes are never accepted by the backend.
 func RejectSensitiveCryptoPayloads() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		switch c.Request.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodDelete:
+			c.Next()
+			return
+		}
 		if c.Request.Body == nil || !strings.Contains(strings.ToLower(c.GetHeader("Content-Type")), "application/json") {
 			c.Next()
 			return

@@ -1,96 +1,55 @@
 "use client";
 
 import React from "react";
-import { Languages, Moon, Sun, Volume2, VolumeX } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useApp } from "@/components/providers/app-provider";
+import { SegmentedControl } from "@/components/motion/segmented-control";
 import { cn } from "@/lib/utils/format";
 
-export function ControlsBar({ compact = false, className }: { compact?: boolean; className?: string }) {
-  const { locale, setLocale, resolvedTheme, toggleTheme, soundSettings, toggleSound, t } = useApp();
+export function ControlsBar({
+  compact = false,
+  layoutPrefix = "global",
+  className,
+}: {
+  compact?: boolean;
+  layoutPrefix?: string;
+  className?: string;
+}) {
+  const { locale, setLocale, resolvedTheme, toggleTheme, t } = useApp();
 
   return (
-    <div className={cn("inline-flex items-center gap-1.5", className)}>
-      {/* ID / EN Language Switcher */}
-      <div
-        role="group"
-        aria-label={t.common.switchLanguage}
-        className="glass-surface-subtle inline-flex items-center rounded-lg p-0.5"
-      >
-        <span className="hidden px-1.5 text-[var(--text-muted)] sm:inline-flex" aria-hidden="true">
-          <Languages className="h-3.5 w-3.5" />
-        </span>
-        <button
-          type="button"
-          onClick={() => setLocale("id")}
-          aria-pressed={locale === "id"}
-          className={cn(
-            "rounded-md px-2 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer",
-            locale === "id"
-              ? "bg-[var(--accent-cyan)] text-[#070B18]"
-              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          )}
-        >
-          ID
-        </button>
-        <button
-          type="button"
-          onClick={() => setLocale("en")}
-          aria-pressed={locale === "en"}
-          className={cn(
-            "rounded-md px-2 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer",
-            locale === "en"
-              ? "bg-[var(--accent-cyan)] text-[#070B18]"
-              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-          )}
-        >
-          EN
-        </button>
-      </div>
+    <div className={cn("inline-flex items-center gap-2", className)}>
+      <SegmentedControl
+        layoutId={`${layoutPrefix}-locale-thumb`}
+        ariaLabel={t.common.switchLanguage}
+        size="sm"
+        value={locale}
+        onChange={setLocale}
+        options={[
+          { value: "id", label: "ID" },
+          { value: "en", label: "EN" },
+        ]}
+      />
 
-      {/* Sound ON/OFF Toggle */}
-      <button
-        type="button"
-        onClick={toggleSound}
-        aria-pressed={soundSettings.enabled}
-        aria-label={t.common.toggleSound}
-        title={soundSettings.enabled ? t.common.soundOn : t.common.soundOff}
-        className={cn(
-          "glass-surface-subtle inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:border-[var(--accent-cyan)] cursor-pointer",
-          soundSettings.enabled ? "text-[var(--accent-lime)]" : "text-[var(--text-muted)]"
-        )}
-      >
-        {soundSettings.enabled ? (
-          <Volume2 className="h-4 w-4" aria-hidden="true" />
-        ) : (
-          <VolumeX className="h-4 w-4" aria-hidden="true" />
-        )}
-      </button>
-
-      {/* Dark / Light Theme Toggle */}
       <button
         type="button"
         onClick={toggleTheme}
         aria-label={resolvedTheme === "dark" ? t.common.switchToLight : t.common.switchToDark}
         title={resolvedTheme === "dark" ? t.common.switchToLight : t.common.switchToDark}
         className={cn(
-          "glass-surface-subtle inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-cyan)] cursor-pointer",
-          compact ? "h-8 w-8" : "h-8 px-2.5"
+          "inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-default)] hover:text-[var(--text-primary)] cursor-pointer",
+          compact ? "h-11 w-11 sm:h-9 sm:w-9" : "h-11 sm:h-9 px-3"
         )}
       >
         {resolvedTheme === "dark" ? (
-          <>
-            <Sun className="h-4 w-4 text-[#FFD15A]" aria-hidden="true" />
-            {!compact && (
-              <span className="hidden xl:inline font-mono text-[11px]">{t.common.daylightLabel}</span>
-            )}
-          </>
+          <Sun className="h-4 w-4 text-[var(--text-primary)]" aria-hidden="true" />
         ) : (
-          <>
-            <Moon className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            {!compact && (
-              <span className="hidden xl:inline font-mono text-[11px]">{t.common.nightLabel}</span>
-            )}
-          </>
+          <Moon className="h-4 w-4 text-[var(--text-primary)]" aria-hidden="true" />
+        )}
+        {!compact && (
+          <span className="hidden xl:inline">
+            {resolvedTheme === "dark" ? t.common.daylightLabel : t.common.nightLabel}
+          </span>
         )}
       </button>
     </div>

@@ -28,9 +28,11 @@ export function formatTimestamp(iso?: string | null): string {
 }
 
 export function downloadJsonFile(filename: string, data: unknown) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], {
-    type: "application/json;charset=utf-8",
-  });
+  downloadTextFile(filename, JSON.stringify(data, null, 2), "application/json;charset=utf-8");
+}
+
+export function downloadTextFile(filename: string, text: string, mimeType = "text/plain;charset=utf-8") {
+  const blob = new Blob([text], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

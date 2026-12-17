@@ -2,28 +2,41 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Cpu, FileSignature, ShieldCheck, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronDown, Cpu, FileSignature, ShieldCheck, Upload, X } from "lucide-react";
 import type { DetachedSignatureFile } from "@/types/signature";
 import { base64ToBytes, bytesToBase64, bytesToHex, hexToBytes } from "@/lib/crypto/encoding";
 import { computePublicKeyFingerprint } from "@/lib/crypto/fingerprint";
 import { parseDetachedSignatureJson } from "@/lib/crypto/signature-format";
-import { formatBytes, formatTimestamp } from "@/lib/utils/format";
+import { cn, formatBytes, formatTimestamp } from "@/lib/utils/format";
 import { useApp } from "@/components/providers/app-provider";
-import { DocumentDropzone } from "@/components/signing/document-dropzone";
-import { CryptoValueCard } from "@/components/inspector/crypto-value-card";
-import { VoxelBlockText } from "@/components/art/securesign-block-wordmark";
-import { GlassButton } from "@/components/ui/arcade-button";
-import { GlassPanel } from "@/components/ui/arcade-card";
-import { PixelBadge } from "@/components/ui/pixel-badge";
+import { FingerprintGlyph } from "@/components/crypto-art/fingerprint-glyph";
+import { HashBlocks, JwkSyntaxView } from "@/components/crypto-art/hash-blocks";
+import { SegmentedControl } from "@/components/motion/segmented-control";
+import { StaggerGroup, StaggerItem } from "@/components/motion/stagger";
+import { MetaBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { EmptyState, SectionPanel, SurfaceCard } from "@/components/ui/card";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Textarea } from "@/components/ui/input";
+import { APPLE_EASE, EXIT_FAST, INSTANT_TRANSITION, useMotionAllowed } from "@/lib/motion/presets";
 
+/**
+ * Crypto Inspector (/inspector)
+ * Technical transparency for SHA-256 digest, ECDSA r & s (32B each), Public Key Q(x,y),
+ * and RFC 7638 fingerprint with Shared-Element Hex/Base64 toggle & Staggered reveal.
+ */
 export default function InspectorPage() {
-  const { inspectedSignature, setInspectedSignature, playSound, t } = useApp();
+  const { inspectedSignature, setInspectedSignature, locale, t } = useApp();
+  const isEn = locale === "en";
+  const motionAllowed = useMotionAllowed();
 
-  const [selectedSigFile, setSelectedSigFile] = useState<File | null>(null);
+  const [selectedSigName, setSelectedSigName] = useState("");
   const [rawJsonInput, setRawJsonInput] = useState("");
   const [parseError, setParseError] = useState<string | null>(null);
-  const [loadedNotice, setLoadedNotice] = useState<string | null>(null);
   const [computedFingerprint, setComputedFingerprint] = useState<string>("");
+  const [encodingView, setEncodingView] = useState<"hex" | "base64">("hex");
+  const [showRawJson, setShowRawJson] = useState(false);
 
   const activeSignature: DetachedSignatureFile | null = inspectedSignature;
 
@@ -52,361 +65,389 @@ export default function InspectorPage() {
 
   const handleLoadJson = (text: string) => {
     setParseError(null);
-    setLoadedNotice(null);
     try {
       const parsed = parseDetachedSignatureJson(text);
       setInspectedSignature(parsed);
-      setLoadedNotice(`${parsed.document.file_name} (${parsed.format} v${parsed.version})`);
-      playSound("verifyValid");
     } catch (err) {
-      playSound("error");
       setParseError(err instanceof Error ? err.message : "Invalid detached signature JSON.");
     }
   };
 
-  const handleSigFileSelected = async (file: File | null) => {
-    if (!file) {
-      handleClearFile();
-      return;
-    }
-    setSelectedSigFile(file);
-    const text = await file.text();
-    setRawJsonInput(text);
-    handleLoadJson(text);
-  };
-
-  const handleClearFile = () => {
-    setSelectedSigFile(null);
+  const handleClear = () => {
+    setSelectedSigName("");
     setRawJsonInput("");
     setParseError(null);
-    setLoadedNotice(null);
     setInspectedSignature(null);
   };
 
   return (
-    <div className="space-y-6 pt-3">
-      {/* Compact Overflowing Crystal Header: Giant 3D Crypto Crystal (160px) + Oversized Crypto Owl (208px) */}
-      <div className="group relative mt-2 overflow-visible rounded-3xl p-5 sm:p-6">
-        <div
-          aria-hidden="true"
-          className="glass-crystal-shell bg-gradient-to-r from-[#9C6AFF]/18 via-transparent to-[#45DDF5]/14"
-        />
-        <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/images/props/voxel-crypto-crystal.png"
-              alt="3D Cryptographic Crystal and Magnifier"
-              className="animate-float-gentle -my-8 -ml-2 hidden h-36 w-36 shrink-0 object-contain drop-shadow-[0_18px_24px_rgba(3,10,24,0.48)] sm:block lg:h-40 lg:w-40"
-            />
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <VoxelBlockText text={t.inspector.title} as="h1" size="page" tone="violet" align="left" />
-                <PixelBadge tone="purple">IEEE-P1363 · RFC 7638 · JWK</PixelBadge>
-              </div>
-              <p className="mt-1.5 max-w-lg text-sm text-[var(--text-secondary)]">
-                {t.inspector.subtitle}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <PixelBadge tone="purple">SHA-256</PixelBadge>
-            <PixelBadge tone="cyan">ECDSA r || s</PixelBadge>
-            <PixelBadge tone="gold">Q(x, y)</PixelBadge>
-          </div>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-[28px]">
+            {isEn ? "Crypto Inspector" : "Inspektor Kriptografi"}
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {isEn
+              ? "Inspect raw SHA-256 digests, ECDSA P-256 signature components (r, s), Public Key Q(x, y), and RFC 7638 thumbprints."
+              : "Periksa digest SHA-256, komponen tanda tangan ECDSA P-256 (r, s), Public Key Q(x, y), dan fingerprint RFC 7638."}
+          </p>
         </div>
-      </div>
 
-      {/* Custom Glass Drag-and-Drop Loader Panel */}
-      <GlassPanel
-        title={t.inspector.loaderTitle}
-        subtitle={t.inspector.loaderSub}
-        accent="purple"
-        headerRight={
-          (selectedSigFile || activeSignature) && (
-            <GlassButton
+        <div className="flex flex-wrap items-center gap-2">
+          <SegmentedControl
+            layoutId="inspector-encoding-thumb"
+            ariaLabel={isEn ? "Display encoding" : "Format tampilan"}
+            size="sm"
+            value={encodingView}
+            onChange={setEncodingView}
+            options={[
+              { value: "hex", label: "Hex" },
+              { value: "base64", label: "Base64" },
+            ]}
+          />
+          {activeSignature && (
+            <Button
               variant="secondary"
               size="sm"
               leftIcon={<X className="h-3.5 w-3.5" />}
-              onClick={handleClearFile}
+              onClick={handleClear}
             >
-              {t.common.close}
-            </GlassButton>
-          )
+              {isEn ? "Clear" : "Bersihkan"}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Signature Loader Panel */}
+      <SectionPanel
+        specular
+        title={isEn ? "Load Detached Signature (.sig.json)" : "Muat File Detached Signature (.sig.json)"}
+        headerRight={
+          <label className="inline-flex min-h-9 items-center gap-1.5 rounded-[9px] border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer">
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{selectedSigName || (isEn ? "Choose .sig.json" : "Pilih .sig.json")}</span>
+            <input
+              type="file"
+              accept=".json,.sig.json"
+              className="sr-only"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setSelectedSigName(file.name);
+                const text = await file.text();
+                setRawJsonInput(text);
+                handleLoadJson(text);
+              }}
+            />
+          </label>
         }
       >
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <DocumentDropzone
-              label={t.inspector.selectFileLabel}
-              compact
-              accept=".json"
-              acceptedTags={[".SIG.JSON", ".JSON"]}
-              helperText={t.inspector.loaderSub}
-              selectedFile={selectedSigFile}
-              onFileSelected={(file) => void handleSigFileSelected(file)}
-            />
-          </div>
-
-          <div className="flex flex-col justify-between space-y-2.5 lg:col-span-7">
-            <label
-              htmlFor="inspector-json-paste"
-              className="block font-display-heading text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
-            >
-              {t.inspector.pasteLabel}
-            </label>
-            <textarea
-              id="inspector-json-paste"
-              rows={4}
-              value={rawJsonInput}
-              onChange={(e) => setRawJsonInput(e.target.value)}
-              placeholder='{"format":"securesign-signature","version":1,...}'
-              style={{ background: "var(--glass-input-bg)" }}
-              className="w-full flex-1 rounded-xl border border-[var(--glass-border)] p-3 font-mono text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)] focus:outline-none"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              {loadedNotice ? (
-                <span
-                  role="status"
-                  className="font-mono text-xs font-semibold text-[var(--status-valid)]"
-                >
-                  ✓ {loadedNotice}
-                </span>
-              ) : (
-                <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                  SecureSign v1 · IEEE-P1363 · JWK
-                </span>
-              )}
-              <GlassButton
-                variant="purple"
-                size="md"
-                pixelText
-                leftIcon={<Cpu className="h-4 w-4" />}
-                onClick={() => handleLoadJson(rawJsonInput)}
-              >
-                {t.inspector.inspectButton}
-              </GlassButton>
-            </div>
-          </div>
-        </div>
-
-        {parseError && (
-          <div
-            role="alert"
-            className="mt-3 rounded-xl border border-[var(--status-invalid)] bg-[var(--status-invalid-bg)] px-3.5 py-2.5 text-xs text-[var(--status-invalid)]"
-          >
-            {parseError}
-          </div>
-        )}
-      </GlassPanel>
-
-      {activeSignature && derived ? (
-        <div className="space-y-6">
-          <GlassPanel id="sha256-digest" title={t.inspector.sec1} accent="lime" className="scroll-mt-24">
-            <div className="grid gap-3 lg:grid-cols-2">
-              <CryptoValueCard
-                label="Document SHA-256 (Hexadecimal)"
-                sublabel="64 chars / 32 bytes"
-                value={activeSignature.document.sha256}
-                accentClass="text-[var(--accent-lime)]"
-              />
-              <CryptoValueCard
-                label="Document SHA-256 (Base64)"
-                sublabel="32 bytes"
-                value={derived.hashBase64}
-                accentClass="text-[var(--status-valid)]"
-              />
-            </div>
-          </GlassPanel>
-
-          <GlassPanel
-            id="ecdsa-components"
-            title={t.inspector.sec2}
-            subtitle={t.inspector.sec2Sub}
-            accent="cyan"
-            className="scroll-mt-24"
-            headerRight={
-              <div className="flex flex-wrap gap-1.5">
-                <PixelBadge tone="cyan">{activeSignature.signature.algorithm}</PixelBadge>
-                <PixelBadge tone="purple">{activeSignature.signature.curve}</PixelBadge>
-                <PixelBadge tone="blue">{activeSignature.signature.hash}</PixelBadge>
-                <PixelBadge tone="gold">{activeSignature.signature.encoding}</PixelBadge>
-              </div>
+        <div className="space-y-3">
+          <Textarea
+            rows={3}
+            className="font-mono text-xs"
+            placeholder={
+              isEn
+                ? "Paste a SecureSign detached signature JSON here to parse…"
+                : "Tempel isi JSON detached signature SecureSign di sini…"
             }
-          >
-            <div className="grid gap-3 lg:grid-cols-2">
-              <CryptoValueCard
-                label="Signature Component r (Hex)"
-                sublabel="32 bytes"
-                value={derived.rHex}
-                accentClass="text-[var(--accent-cyan)]"
-              />
-              <CryptoValueCard
-                label="Signature Component r (Base64)"
-                sublabel="32 bytes"
-                value={activeSignature.signature.r_base64}
-                accentClass="text-[var(--accent-cyan)]"
-              />
-              <CryptoValueCard
-                label="Signature Component s (Hex)"
-                sublabel="32 bytes"
-                value={derived.sHex}
-                accentClass="text-[var(--accent-violet)]"
-              />
-              <CryptoValueCard
-                label="Signature Component s (Base64)"
-                sublabel="32 bytes"
-                value={activeSignature.signature.s_base64}
-                accentClass="text-[var(--accent-violet)]"
-              />
-              <CryptoValueCard
-                label="Full IEEE-P1363 Value (Base64)"
-                sublabel="64 bytes"
-                value={activeSignature.signature.value_base64}
-                accentClass="text-[var(--accent-gold)]"
-              />
-              <CryptoValueCard
-                label="Full IEEE-P1363 Value (Hex)"
-                sublabel="128 hex chars"
-                value={derived.fullHex}
-                accentClass="text-[var(--accent-gold)]"
-              />
-            </div>
-          </GlassPanel>
-
-          <GlassPanel
-            id="public-jwk"
-            title={t.inspector.sec3}
-            accent="gold"
-            className="scroll-mt-24"
-            headerRight={
-              <div className="flex gap-1.5">
-                <PixelBadge tone="gold">kty: {activeSignature.public_key.kty}</PixelBadge>
-                <PixelBadge tone="cyan">crv: {activeSignature.public_key.crv}</PixelBadge>
-              </div>
-            }
-          >
-            <div className="grid gap-3 lg:grid-cols-2">
-              <CryptoValueCard
-                label="Coordinate X (Base64URL)"
-                value={activeSignature.public_key.x}
-                accentClass="text-[var(--accent-gold)]"
-              />
-              <CryptoValueCard
-                label="Coordinate Y (Base64URL)"
-                value={activeSignature.public_key.y}
-                accentClass="text-[var(--accent-gold)]"
-              />
-            </div>
-          </GlassPanel>
-
-          <GlassPanel id="rfc7638-fingerprint" title={t.inspector.sec4} accent="blue" className="scroll-mt-24">
-            <div className="grid gap-3 lg:grid-cols-2">
-              <CryptoValueCard
-                label="Live Computed RFC 7638 SHA-256 Thumbprint"
-                value={computedFingerprint || t.common.loading}
-                accentClass="text-[var(--status-valid)]"
-              />
-              <CryptoValueCard
-                label="Declared Fingerprint in Signature Metadata"
-                value={activeSignature.signer.public_key_fingerprint || "—"}
-                accentClass="text-[var(--accent-cyan)]"
-              />
-            </div>
-          </GlassPanel>
-
-          <GlassPanel
-            title={t.inspector.sec5}
-            subtitle={t.inspector.sec5Sub}
-            accent="neutral"
-          >
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
-              <div className="glass-surface-subtle rounded-xl p-3">
-                <dt className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Document</dt>
-                <dd className="mt-1 truncate font-semibold text-[var(--text-primary)]">
-                  {activeSignature.document.file_name}
-                </dd>
-              </div>
-              <div className="glass-surface-subtle rounded-xl p-3">
-                <dt className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Size &amp; MIME</dt>
-                <dd className="mt-1 font-mono text-[var(--text-secondary)]">
-                  {formatBytes(activeSignature.document.size_bytes)} · {activeSignature.document.media_type}
-                </dd>
-              </div>
-              <div className="glass-surface-subtle rounded-xl p-3">
-                <dt className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Claimed Signer</dt>
-                <dd className="mt-1 font-semibold text-[var(--text-primary)]">
-                  {activeSignature.signer.display_name} ({activeSignature.signer.email || "n/a"})
-                </dd>
-              </div>
-              <div className="glass-surface-subtle rounded-xl p-3">
-                <dt className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Client Signed At</dt>
-                <dd className="mt-1 font-mono text-[var(--text-secondary)]">
-                  {formatTimestamp(activeSignature.metadata.signed_at)}
-                </dd>
-              </div>
-              <div className="glass-surface-subtle rounded-xl p-3">
-                <dt className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Envelope Format</dt>
-                <dd className="mt-1 font-mono text-[var(--accent-cyan)]">
-                  {activeSignature.format} v{activeSignature.version}
-                </dd>
-              </div>
-              <div className="glass-surface-subtle rounded-xl p-3">
-                <dt className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Application</dt>
-                <dd className="mt-1 font-mono text-[var(--accent-lime)]">
-                  {activeSignature.metadata.application}
-                </dd>
-              </div>
-            </dl>
-          </GlassPanel>
-        </div>
-      ) : (
-        /* Compact Horizontal 2-Column Empty State (Left: 3D Cryptographic Crystal | Right: Copy + Actions) */
-        <div className="group relative overflow-visible rounded-3xl px-6 py-5">
-          <div aria-hidden="true" className="glass-crystal-shell" />
-          <div className="relative z-10 flex flex-col items-center gap-6 md:flex-row md:items-center">
-            <div className="flex shrink-0 items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/props/voxel-crypto-crystal.png"
-                alt="3D Cryptographic Crystal"
-                className="animate-float-gentle -my-2 h-36 w-36 object-contain drop-shadow-[0_16px_22px_rgba(3,10,24,0.44)] sm:h-40 sm:w-40"
-              />
-            </div>
-
-            <div className="min-w-0 flex-1 space-y-2.5 text-center md:text-left">
-              <h2 className="font-display-heading text-xl font-bold uppercase tracking-wide text-[var(--text-primary)] sm:text-2xl">
-                {t.inspector.emptyTitle}
-              </h2>
-              <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
-                {t.inspector.emptyDesc}
+            value={rawJsonInput}
+            onChange={(e) => setRawJsonInput(e.target.value)}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {parseError ? (
+              <p role="alert" className="text-xs font-medium text-[var(--status-invalid)]">
+                {parseError}
               </p>
-              <div className="flex flex-wrap justify-center gap-2.5 pt-1 md:justify-start">
-                <Link href="/signing">
-                  <GlassButton
-                    variant="lime"
-                    size="sm"
-                    pixelText
-                    leftIcon={<FileSignature className="h-4 w-4" />}
+            ) : (
+              <span className="text-xs text-[var(--text-muted)]">
+                {activeSignature
+                  ? `${activeSignature.document.file_name} (${formatBytes(activeSignature.document.size_bytes)})`
+                  : isEn
+                    ? "Sign or verify a document to inspect it here automatically."
+                    : "Tandatangani atau verifikasi dokumen untuk langsung memeriksanya di sini."}
+              </span>
+            )}
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={!rawJsonInput.trim()}
+              onClick={() => handleLoadJson(rawJsonInput)}
+            >
+              {isEn ? "Parse JSON" : "Urai JSON"}
+            </Button>
+          </div>
+        </div>
+      </SectionPanel>
+
+      {/* Staggered 4 Technical Cryptographic Blocks */}
+      <AnimatePresence mode="wait">
+        {activeSignature && derived ? (
+          <motion.div
+            key={`${activeSignature.document.sha256}-${activeSignature.signature.value_base64}`}
+            initial={motionAllowed ? { opacity: 0 } : false}
+            animate={{ opacity: 1 }}
+            exit={motionAllowed ? { opacity: 0 } : undefined}
+            transition={motionAllowed ? EXIT_FAST : INSTANT_TRANSITION}
+            className="space-y-5"
+          >
+            <StaggerGroup className="grid gap-5 lg:grid-cols-2">
+              {/* Block 1: Document Metadata & SHA-256 */}
+              <StaggerItem index={0}>
+                <SurfaceCard specular className="h-full space-y-4 p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      {isEn ? "Document & SHA-256 Digest" : "Dokumen & Digest SHA-256"}
+                    </h2>
+                    <MetaBadge tone="accent" mono>
+                      256-bit
+                    </MetaBadge>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="surface-recessed rounded-[10px] p-3">
+                      <span className="text-[var(--text-muted)]">
+                        {isEn ? "Filename" : "Nama File"}
+                      </span>
+                      <p className="mt-1 truncate font-medium text-[var(--text-primary)]">
+                        {activeSignature.document.file_name}
+                      </p>
+                    </div>
+                    <div className="surface-recessed rounded-[10px] p-3">
+                      <span className="text-[var(--text-muted)]">
+                        {isEn ? "Size & Signed At" : "Ukuran & Waktu"}
+                      </span>
+                      <p className="mt-1 truncate font-mono text-[var(--text-primary)]">
+                        {formatBytes(activeSignature.document.size_bytes)} ·{" "}
+                        {formatTimestamp(activeSignature.metadata.signed_at)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="surface-recessed rounded-[10px] p-3.5">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[var(--text-muted)]">
+                        SHA-256 ({encodingView.toUpperCase()})
+                      </span>
+                      <CopyButton
+                        value={
+                          encodingView === "hex"
+                            ? activeSignature.document.sha256
+                            : derived.hashBase64
+                        }
+                        label={t.common.copy}
+                        copiedLabel={t.common.copied}
+                      />
+                    </div>
+                    <HashBlocks
+                      value={
+                        encodingView === "hex"
+                          ? activeSignature.document.sha256
+                          : derived.hashBase64
+                      }
+                    />
+                  </div>
+                </SurfaceCard>
+              </StaggerItem>
+
+              {/* Block 2: ECDSA Signature Components (r, s) */}
+              <StaggerItem index={1}>
+                <SurfaceCard specular className="h-full space-y-4 p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      ECDSA P-256 Signature (r || s)
+                    </h2>
+                    <MetaBadge tone="valid" mono>
+                      IEEE-P1363 · 64B
+                    </MetaBadge>
+                  </div>
+
+                  <div className="surface-recessed rounded-[10px] p-3.5">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-medium text-[var(--text-muted)]">
+                        Component r (32 bytes · {encodingView.toUpperCase()})
+                      </span>
+                      <CopyButton
+                        value={
+                          encodingView === "hex"
+                            ? derived.rHex
+                            : activeSignature.signature.r_base64
+                        }
+                        size="icon"
+                      />
+                    </div>
+                    <HashBlocks
+                      value={
+                        encodingView === "hex"
+                          ? derived.rHex
+                          : activeSignature.signature.r_base64
+                      }
+                    />
+                  </div>
+
+                  <div className="surface-recessed rounded-[10px] p-3.5">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-medium text-[var(--text-muted)]">
+                        Component s (32 bytes · {encodingView.toUpperCase()})
+                      </span>
+                      <CopyButton
+                        value={
+                          encodingView === "hex"
+                            ? derived.sHex
+                            : activeSignature.signature.s_base64
+                        }
+                        size="icon"
+                      />
+                    </div>
+                    <HashBlocks
+                      value={
+                        encodingView === "hex"
+                          ? derived.sHex
+                          : activeSignature.signature.s_base64
+                      }
+                    />
+                  </div>
+                </SurfaceCard>
+              </StaggerItem>
+
+              {/* Block 3: Public Key Point Q(x, y) + Deterministic Glyph */}
+              <StaggerItem index={2}>
+                <SurfaceCard specular className="h-full space-y-4 p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <FingerprintGlyph
+                        fingerprint={computedFingerprint}
+                        status="ACTIVE"
+                        size={36}
+                      />
+                      <div>
+                        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                          Public Key Point Q (x, y)
+                        </h2>
+                        <p className="font-mono text-xs text-[var(--text-muted)]">
+                          kty: {activeSignature.public_key.kty} · crv: {activeSignature.public_key.crv}
+                        </p>
+                      </div>
+                    </div>
+                    <CopyButton
+                      value={JSON.stringify(activeSignature.public_key, null, 2)}
+                      label="JWK"
+                      copiedLabel={t.common.copied}
+                    />
+                  </div>
+
+                  <div className="surface-recessed rounded-[10px] p-3.5">
+                    <JwkSyntaxView
+                      jwk={activeSignature.public_key as unknown as Record<string, unknown>}
+                    />
+                  </div>
+                </SurfaceCard>
+              </StaggerItem>
+
+              {/* Block 4: RFC 7638 Fingerprint & Signer Metadata */}
+              <StaggerItem index={3}>
+                <SurfaceCard specular className="h-full space-y-4 p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+                      RFC 7638 Key Thumbprint
+                    </h2>
+                    <CopyButton
+                      value={computedFingerprint}
+                      label={t.common.copy}
+                      copiedLabel={t.common.copied}
+                    />
+                  </div>
+
+                  <div className="surface-recessed rounded-[10px] p-3.5">
+                    <HashBlocks value={computedFingerprint} />
+                  </div>
+
+                  <div className="surface-recessed space-y-1.5 rounded-[10px] p-3.5 text-xs">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[var(--text-muted)]">
+                        {isEn ? "Signer" : "Penandatangan"}
+                      </span>
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {activeSignature.signer.display_name}
+                        {activeSignature.signer.email ? ` (${activeSignature.signer.email})` : ""}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[var(--text-muted)]">Format</span>
+                      <span className="font-mono text-[var(--text-secondary)]">
+                        {activeSignature.format} v{activeSignature.version}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowRawJson((p) => !p)}
+                    aria-expanded={showRawJson}
+                    className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-[var(--accent-text)] hover:underline cursor-pointer"
                   >
+                    <span>
+                      {showRawJson
+                        ? isEn
+                          ? "Hide Raw Detached JSON"
+                          : "Sembunyikan JSON Mentah"
+                        : isEn
+                          ? "View Raw Detached JSON"
+                          : "Lihat JSON Mentah"}
+                    </span>
+                    <ChevronDown
+                      className={cn("h-3.5 w-3.5 transition-transform", showRawJson && "rotate-180")}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {showRawJson && (
+                      <motion.pre
+                        initial={motionAllowed ? { opacity: 0, height: 0 } : false}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={motionAllowed ? { opacity: 0, height: 0 } : undefined}
+                        transition={
+                          motionAllowed ? { duration: 0.22, ease: APPLE_EASE } : INSTANT_TRANSITION
+                        }
+                        className="surface-recessed max-h-60 overflow-auto rounded-[10px] p-3.5 font-mono text-xs leading-relaxed text-[var(--text-secondary)]"
+                      >
+                        {JSON.stringify(activeSignature, null, 2)}
+                      </motion.pre>
+                    )}
+                  </AnimatePresence>
+                </SurfaceCard>
+              </StaggerItem>
+            </StaggerGroup>
+          </motion.div>
+        ) : (
+          <EmptyState
+            icon={<Cpu className="h-5 w-5" />}
+            title={isEn ? "No signature loaded" : "Belum ada tanda tangan dimuat"}
+            description={
+              isEn
+                ? "Upload a .sig.json file above, or sign/verify a document to automatically inspect its cryptographic components."
+                : "Unggah file .sig.json di atas, atau tandatangani/verifikasi dokumen untuk langsung memeriksa detail kriptografinya."
+            }
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/signing">
+                  <Button variant="primary" size="sm" leftIcon={<FileSignature className="h-3.5 w-3.5" />}>
                     {t.dashboard.signDocument}
-                  </GlassButton>
+                  </Button>
                 </Link>
                 <Link href="/verification">
-                  <GlassButton
-                    variant="cyan"
-                    size="sm"
-                    pixelText
-                    leftIcon={<ShieldCheck className="h-4 w-4" />}
-                  >
+                  <Button variant="secondary" size="sm" leftIcon={<ShieldCheck className="h-3.5 w-3.5" />}>
                     {t.dashboard.verifyDocument}
-                  </GlassButton>
+                  </Button>
                 </Link>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
+            }
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

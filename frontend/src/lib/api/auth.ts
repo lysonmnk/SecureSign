@@ -1,5 +1,5 @@
 import type { ApiResponse, AuthPayload, User, UserSession } from "@/types/api";
-import { apiFetch, setInMemorySessionToken } from "./client";
+import { apiFetch, clearApiGetCache, setInMemorySessionToken } from "./client";
 
 export async function registerAccount(input: {
   full_name: string;
@@ -11,6 +11,7 @@ export async function registerAccount(input: {
     body: JSON.stringify(input),
   });
   setInMemorySessionToken(res.data.session_token);
+  clearApiGetCache();
   return res.data;
 }
 
@@ -23,6 +24,7 @@ export async function loginAccount(input: {
     body: JSON.stringify(input),
   });
   setInMemorySessionToken(res.data.session_token);
+  clearApiGetCache();
   return res.data;
 }
 
@@ -33,6 +35,7 @@ export async function logoutAccount(): Promise<void> {
     });
   } finally {
     setInMemorySessionToken(null);
+    clearApiGetCache();
   }
 }
 
@@ -51,6 +54,7 @@ export async function updateUserProfile(full_name: string): Promise<User> {
     method: "PATCH",
     body: JSON.stringify({ full_name }),
   });
+  clearApiGetCache("/api/v1/public-keys");
   return res.data;
 }
 

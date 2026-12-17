@@ -2,6 +2,8 @@ package main
 
 import (
 	"log"
+	"net/http"
+	"time"
 
 	"github.com/lysonmnk/securesign/backend/internal/config"
 	"github.com/lysonmnk/securesign/backend/internal/database"
@@ -17,9 +19,17 @@ func main() {
 	}
 
 	router := handler.NewRouter(db, cfg)
-	addr := ":" + cfg.Port
-	log.Printf("SecureSign API listening on %s (driver=%s, env=%s)", addr, cfg.DBDriver, cfg.AppEnv)
-	if err := router.Run(addr); err != nil {
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       20 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	log.Printf("SecureSign API listening on %s (driver=%s, env=%s)", srv.Addr, cfg.DBDriver, cfg.AppEnv)
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("server exited: %v", err)
 	}
 }

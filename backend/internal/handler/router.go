@@ -19,6 +19,7 @@ func NewRouter(db *gorm.DB, cfg config.Config) *gin.Engine {
 	}
 
 	r := gin.New()
+	_ = r.SetTrustedProxies(nil)
 	r.Use(gin.Recovery())
 	if cfg.AppEnv != "test" {
 		r.Use(gin.Logger())

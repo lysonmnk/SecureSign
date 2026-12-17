@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { computePublicKeyFingerprint } from "./fingerprint";
+import { computeSha256AvalancheDiff } from "./hash";
 import { generateEcdsaKeyPair } from "./key-generation";
 import { decryptSskeyToPrivateJwk, encryptPrivateJwkToSskey } from "./key-encryption";
+import { exportPublicJwkToPem, parsePublicKeyInput } from "./key-import-export";
 import { signDocumentBytes } from "./signing";
 import { verifyDocumentSignature } from "./verification";
 
@@ -119,5 +121,92 @@ describe("SecureSign Web Crypto Modules", () => {
     });
     expect(corruptedRes.status).toBe("INDETERMINATE");
     expect(corruptedRes.failureCode).toBe("CORRUPTED_SIGNATURE_FILE");
+  });
+
+  it("exports/imports ECDSA P-256 public keys in SPKI PEM and proves SHA-256 avalanche effect on 1-space tamper", async () => {
+    const alice = await generateEcdsaKeyPair();
+    const bob = await generateEcdsaKeyPair();
+
+    // SPKI PEM round-trip matches original JWK & RFC 7638 fingerprint
+    const pem = await exportPublicJwkToPem(alice.publicJwk);
+    expect(pem).toContain("-----BEGIN PUBLIC KEY-----");
+    expect(pem).toContain("-----END PUBLIC KEY-----");
+
+    const parsedFromPem = await parsePublicKeyInput(pem);
+    expect(parsedFromPem).toEqual(alice.publicJwk);
+
+    // Scenario 1: Original document verified via PEM-imported public key -> VALID
+    const originalDoc = new TextEncoder().encode("Surat Perjanjian Skripsi SecureSign 2026.");
+    const signed = await signDocumentBytes({
+      fileBytes: originalDoc,
+      fileName: "perjanjian.txt",
+      mediaType: "text/plain",
+      privateJwk: alice.privateJwk,
+      signerDisplayName: "Alice",
+      signerEmail: "alice@campus.edu",
+    });
+    const sigJson = JSON.stringify(signed.signatureFile);
+
+    const scenario1 = await verifyDocumentSignature({
+      fileBytes: originalDoc,
+      fileName: "perjanjian.txt",
+      signatureJsonText: sigJson,
+      trustedPublicJwk: parsedFromPem,
+      publicKeyTrustStatus: "ACTIVE",
+    });
+    expect(scenario1.status).toBe("VALID");
+    expect(scenario1.hashMatches).toBe(true);
+    expect(scenario1.mathematicalValid).toBe(true);
+
+    // Scenario 2: Append 1 single space -> drastic SHA-256 Avalanche Effect + INVALID
+    const tamperedDoc = new TextEncoder().encode("Surat Perjanjian Skripsi SecureSign 2026. ");
+    const scenario2 = await verifyDocumentSignature({
+      fileBytes: tamperedDoc,
+      fileName: "perjanjian.txt",
+      signatureJsonText: sigJson,
+      trustedPublicJwk: parsedFromPem,
+      publicKeyTrustStatus: "ACTIVE",
+    });
+    expect(scenario2.status).toBe("INVALID");
+    expect(scenario2.hashMatches).toBe(false);
+    expect(scenario2.mathematicalValid).toBe(false);
+
+    const avalanche = computeSha256AvalancheDiff(scenario2.expectedSha256, scenario2.actualSha256);
+    expect(avalanche).not.toBeNull();
+    expect(avalanche!.changedBits).toBeGreaterThan(80); // ~128 bits (~50%) changed
+    expect(avalanche!.changedHexChars).toBeGreaterThan(45);
+
+    // Scenario 3A: Wrong public key (Bob's key used to verify Alice's signature) -> INVALID
+    const scenario3WrongKey = await verifyDocumentSignature({
+      fileBytes: originalDoc,
+      fileName: "perjanjian.txt",
+      signatureJsonText: sigJson,
+      trustedPublicJwk: bob.publicJwk,
+      publicKeyTrustStatus: "ACTIVE",
+    });
+    expect(scenario3WrongKey.status).toBe("INVALID");
+    expect(scenario3WrongKey.selectedKeyMatchesSignatureKey).toBe(false);
+    expect(scenario3WrongKey.mathematicalValid).toBe(false);
+
+    // Scenario 3B: Signature from a different document -> INVALID
+    const otherDoc = new TextEncoder().encode("Dokumen Lain yang Berbeda.");
+    const otherSigned = await signDocumentBytes({
+      fileBytes: otherDoc,
+      fileName: "lain.txt",
+      mediaType: "text/plain",
+      privateJwk: alice.privateJwk,
+      signerDisplayName: "Alice",
+      signerEmail: "alice@campus.edu",
+    });
+    const scenario3WrongSig = await verifyDocumentSignature({
+      fileBytes: originalDoc,
+      fileName: "perjanjian.txt",
+      signatureJsonText: JSON.stringify(otherSigned.signatureFile),
+      trustedPublicJwk: alice.publicJwk,
+      publicKeyTrustStatus: "ACTIVE",
+    });
+    expect(scenario3WrongSig.status).toBe("INVALID");
+    expect(scenario3WrongSig.hashMatches).toBe(false);
+    expect(scenario3WrongSig.mathematicalValid).toBe(false);
   });
 });
